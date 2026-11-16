@@ -63,7 +63,8 @@ Agent 仍可整理主题结构和索引，但遵守以下边界：
    | Codex、ZCode、OpenCode | `~/.agents/skills/` |
    | Cursor | `~/.cursor/skills/` |
    | GitHub Copilot | `~/.copilot/skills/` |
-   | Google Antigravity | `~/.gemini/antigravity/skills/` |
+   | Google Antigravity App (2.0) | `~/.gemini/config/skills/`（或 `~/.gemini/config/skills.json`） |
+   | Google Antigravity IDE | `~/.gemini/antigravity/skills/`（同时支持 `~/.gemini/config/skills/`） |
    | Antigravity CLI | `~/.gemini/antigravity-cli/skills/` |
    | Claude Code | `~/.claude/skills/` |
    | CodeBuddy | `~/.codebuddy/skills/` |
@@ -76,7 +77,7 @@ Agent 仍可整理主题结构和索引，但遵守以下边界：
    npx skills add czh020110/morrowmark@sync-morrowmark --global
    ```
 
-   `@sync-morrowmark` 后缀会直接选择这个入口 Skill。如果 CLI 提示选择客户端，请选择受支持的客户端。目前 CLI 的 Agent 列表不包含 WorkBuddy；项目初始化时会将 WorkBuddy 的客户端目录链接到登记后的 Skill 源。全局登记后，Skill 可使用 `npx skills update --global sync-morrowmark` 更新自身；项目配置仍需执行第 2 步。更多客户端和参数见 [Skills CLI 文档](https://github.com/vercel-labs/skills)。
+   `@sync-morrowmark` 后缀会直接选择这个入口 Skill。如果 CLI 提示选择客户端，请选择受支持的客户端。目前 CLI 的 Agent 列表不包含 WorkBuddy；项目初始化时会将 WorkBuddy 的客户端目录链接到登记后的 Skill 源。Skills CLI 目前会把 `--agent antigravity` 安装到 `~/.gemini/antigravity/skills/`（IDE 路径）；如果在 Antigravity App (2.0) 中使用，且 `~/.gemini/config/skills.json` 未包含该目录，Skill 会补充链接到 `~/.gemini/config/skills/`。全局登记后，Skill 可使用 `npx skills update --global sync-morrowmark` 更新自身；项目配置仍需执行第 2 步。更多客户端和参数见 [Skills CLI 文档](https://github.com/vercel-labs/skills)。
 
 首次同步前，请用这个新名称替换之前安装的全局版本。
 
@@ -88,7 +89,7 @@ Agent 仍可整理主题结构和索引，但遵守以下边界：
 
 2. 在目标仓库中调用全局安装的 `sync-morrowmark` Skill。它会先通过 `npx skills update --global sync-morrowmark` 更新登记的全局 Skill，再运行脚本同步当前仓库的平台配置。若当前平台不受 Skills CLI 识别，Skill 会先将平台全局目录链接到 CLI 管理的 Skill 源，再运行脚本。
 
-同步会生成对应平台的 Agent、Skill 配置并补齐项目记忆模板。Cursor 和 GitHub Copilot 共用 `.agents/skills/`，Agent 分别写入 `.cursor/agents/` 和 `.github/agents/`；Antigravity 使用 `.agents/skills/` 与 `.agents/agents/`。同步会保留现有自定义提示词、累积的记忆正文，以及平台支持的同名 Agent 模型或思考程度设置。
+同步会生成对应平台的 Agent、Skill 配置并补齐项目记忆模板。Cursor 和 GitHub Copilot 共用 `.agents/skills/`，Agent 分别写入 `.cursor/agents/` 和 `.github/agents/`；Antigravity App（`antigravity`）与 Antigravity CLI（`antigravity-cli`）共用 `.agents/skills/` 与 `.agents/agents/`，并按各自端生成匹配的原生工具名。同步会保留现有自定义提示词、累积的记忆正文，以及平台支持的同名 Agent 模型或思考程度设置。
 
 ## 项目记忆
 
@@ -147,5 +148,5 @@ Agent 仍可整理主题结构和索引，但遵守以下边界：
 
 ## Subagents
 
-- `collect_update_memory`：检查记忆主题结构并执行完整记忆同步。
-- `docs_research`：查询外部技术文档，不检查本地项目代码。
+- `collect_update_memory`（生成平台中为 `collect-update-memory`）：检查记忆主题结构并执行完整记忆同步。
+- `docs_research`（生成平台中为 `docs-research`）：查询外部技术文档，不检查本地项目代码。

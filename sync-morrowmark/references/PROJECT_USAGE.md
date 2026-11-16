@@ -47,15 +47,15 @@ Replace `codex` with the target client:
 | `opencode` | OpenCode |
 | `cursor` | Cursor |
 | `github-copilot` | GitHub Copilot |
-| `antigravity` | Google Antigravity IDE |
-| `antigravity-cli` | Google Antigravity CLI (uses the same project layout as `antigravity`) |
+| `antigravity` | Google Antigravity App (2.0) / IDE |
+| `antigravity-cli` | Google Antigravity CLI (`agy`; shares `.agents/` layout with CLI-native agent tool names) |
 
 The script fetches project configuration from the configured template remote into a temporary directory and generates the client-specific configuration. It does not update or replace the global entry Skill. The Skill CLI update and project configuration sync are separate operations.
 
 ## 3. What the Sync Changes
 
 - The source files are in `.codex/agents/` and `.agents/skills/`. Do not edit generated client directories directly; edit the template sources and sync again.
-- Codex uses the source directories. Other clients receive native project agent files where required. Cursor and GitHub Copilot share project Skills in `.agents/skills/`, with agents in `.cursor/agents/` and `.github/agents/`; Antigravity uses `.agents/skills/` and `.agents/agents/`. WorkBuddy project-level configuration is written to `.codebuddy/`.
+- Codex uses the source directories. Other clients receive native project agent files where required. Cursor and GitHub Copilot share project Skills in `.agents/skills/`, with agents in `.cursor/agents/` and `.github/agents/`; Antigravity App and Antigravity CLI use `.agents/skills/` and `.agents/agents/` (emitting surface-matched tool names in `agent.md`). WorkBuddy project-level configuration is written to `.codebuddy/`. Globally, Antigravity App (2.0) reads `~/.gemini/config/skills/` (or `~/.gemini/config/skills.json`), Antigravity IDE reads `~/.gemini/antigravity/skills/` and `~/.gemini/config/skills/`, and Antigravity CLI reads `~/.gemini/antigravity-cli/skills/`.
 - Model IDs are not copied between different provider namespaces. Each generated agent uses a native platform default or inheritance where no safe model mapping exists; a later sync preserves existing target-side model and reasoning settings independently.
 - Sync adds missing project-memory and verification-script templates and refreshes memory-file titles. It preserves existing memory bodies.
 - `AGENTS.md` and Claude Code's `CLAUDE.md` preserve user-authored prompts. When a file has the `sync-morrowmark:custom-prompts` marker, content at and below the marker is kept. If an existing file has no marker, its content is adopted below the marker.
@@ -110,7 +110,7 @@ Users can request a Skill by name. The Agent may also invoke a Skill when its pu
 
 ## 6. Agents in This Repository
 
-These subagents are delegated work by the main Agent and normally do not need to be named by the user:
+These subagents are delegated work by the main Agent and normally do not need to be named by the user (generated non-Codex platforms use hyphenated names `collect-update-memory` and `docs-research`):
 
 | Agent | Purpose |
 | --- | --- |

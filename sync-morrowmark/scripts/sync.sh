@@ -35,11 +35,14 @@ case "$PLATFORM_ARG" in
   copilot|Copilot|github-copilot|GitHubCopilot|--copilot|--github-copilot)
     PLATFORM="github-copilot"
     ;;
-  antigravity|Antigravity|--antigravity|antigravity-cli|AntigravityCLI|--antigravity-cli)
+  antigravity|Antigravity|--antigravity)
     PLATFORM="antigravity"
     ;;
+  antigravity-cli|AntigravityCLI|--antigravity-cli)
+    PLATFORM="antigravity-cli"
+    ;;
   *)
-    echo "Usage: ${0##*/} codex|zcode|claude|codebuddy|workbuddy|workbuddy-cn|opencode|cursor|github-copilot|antigravity" >&2
+    echo "Usage: ${0##*/} codex|zcode|claude|codebuddy|workbuddy|workbuddy-cn|opencode|cursor|github-copilot|antigravity|antigravity-cli" >&2
     exit 2
     ;;
 esac
@@ -49,9 +52,9 @@ esac
 # workbuddy-cn targets the domestic WorkBuddy client (~/.workbuddy/skills).
 # They are separate platforms because the clients scan different directories.
 if [ "$PLATFORM" = "codebuddy" ] || [ "$PLATFORM" = "workbuddy" ]; then
-  REPO_URL="${PROJECT_CONFIG_REPO_URL:-${CODEBUDDY_CONFIG_REPO_URL:-${CODEX_CONFIG_REPO_URL:-https://github.com/czh020110/.claude.git}}}"
+  REPO_URL="${PROJECT_CONFIG_REPO_URL:-${CODEBUDDY_CONFIG_REPO_URL:-${CODEX_CONFIG_REPO_URL:-https://github.com/czh020110/Morrowmark.git}}}"
 else
-  REPO_URL="${PROJECT_CONFIG_REPO_URL:-${CODEX_CONFIG_REPO_URL:-https://github.com/czh020110/.claude.git}}"
+  REPO_URL="${PROJECT_CONFIG_REPO_URL:-${CODEX_CONFIG_REPO_URL:-https://github.com/czh020110/Morrowmark.git}}"
 fi
 
 PROJECT_DIR="$(pwd)"
@@ -96,24 +99,28 @@ custom_marker_line() {
 PLAN_TOOL="update_plan"
 QUESTION_TOOL="request_user_input"
 case "$PLATFORM" in
-  claude|zcode|codebuddy|workbuddy)
+  claude)
+    PLAN_TOOL="TaskCreate/TaskUpdate"
+    QUESTION_TOOL="AskUserQuestion"
+    ;;
+  zcode|codebuddy|workbuddy)
     PLAN_TOOL="TodoWrite"
     QUESTION_TOOL="AskUserQuestion"
     ;;
   opencode)
-    PLAN_TOOL="todowrite"
+    PLAN_TOOL="a task checklist"
     QUESTION_TOOL="question"
     ;;
   cursor)
-    PLAN_TOOL="/plan"
-    QUESTION_TOOL="ask the user in chat"
+    PLAN_TOOL="TodoWrite"
+    QUESTION_TOOL="AskQuestion"
     ;;
   github-copilot)
     PLAN_TOOL="update_todo"
     QUESTION_TOOL="ask_user"
     ;;
-  antigravity)
-    PLAN_TOOL="/plan"
+  antigravity|antigravity-cli)
+    PLAN_TOOL="a task checklist"
     QUESTION_TOOL="ask_question"
     ;;
 esac
@@ -284,9 +291,16 @@ platform = sys.argv[3]
 plan_tool = sys.argv[4]
 question_tool = sys.argv[5]
 text = source.read_text(encoding="utf-8")
-# Skill bodies are authored against Codex's tool names, exactly like AGENTS.md,
-# so they are renamed per platform here too.
-text = text.replace("update_plan", plan_tool).replace("request_user_input", question_tool)
+# Skill bodies are authored against Codex's tool names and underscore subagent names,
+# so they are translated to each target platform's equivalents here.
+if " " in plan_tool:
+    text = text.replace("- `update_plan`", "- A task checklist").replace("`update_plan`", plan_tool)
+text = (
+    text.replace("update_plan", plan_tool)
+    .replace("request_user_input", question_tool)
+    .replace("collect_update_memory", "collect-update-memory")
+    .replace("docs_research", "docs-research")
+)
 if not text.startswith("---\n"):
     target.write_text(text, encoding="utf-8")
     raise SystemExit
@@ -341,20 +355,36 @@ platform = sys.argv[3]
 claude_models = {
     "docs_research": "haiku",
 }
+claude_disallowed_tools = {
+    "docs_research": "Edit, Write, Bash, NotebookEdit",
+}
 codebuddy_tools = {
     "collect_update_memory": ("Read, Grep, Glob, Bash, Write, Edit", ""),
-    "docs_research": ("Read, Grep, Glob, Bash, WebFetch", "Edit, Write"),
+    "docs_research": ("", "Edit, Write, Bash"),
 }
 copilot_tools = {
     "collect_update_memory": ["*"],
-    "docs_research": ["web"],
+    "docs_research": ["web", "context7/*"],
 }
 antigravity_tools = {
-    "collect_update_memory": [
-        "view_file", "list_dir", "find_by_name", "grep_search", "run_command",
-        "write_to_file", "replace_file_content", "multi_replace_file_content",
-    ],
-    "docs_research": ["search_web", "read_url_content"],
+    "antigravity": {
+        "collect_update_memory": [
+            "read_file", "edit_file", "write_file", "run_command", "manage_task",
+        ],
+        "docs_research": [
+            "read_file", "call_mcp_tool", "list_resources", "read_resource", "search_web",
+        ],
+    },
+    "antigravity-cli": {
+        "collect_update_memory": [
+            "view_file", "list_dir", "find_by_name", "grep_search", "run_command",
+            "manage_task", "write_to_file", "replace_file_content", "multi_replace_file_content",
+        ],
+        "docs_research": [
+            "view_file", "call_mcp_tool", "list_resources", "read_resource",
+            "search_web", "read_url_content",
+        ],
+    },
 }
 
 for source in sorted(source_dir.glob("*.toml")):
@@ -377,8 +407,11 @@ for source in sorted(source_dir.glob("*.toml")):
     if platform != "opencode":
         lines.append(f"name: {target_name}")
     lines.append(f"description: {json.dumps(description, ensure_ascii=False)}")
-    if platform == "claude" and source_name in claude_models:
-        lines.append(f"model: {claude_models[source_name]}")
+    if platform == "claude":
+        if source_name in claude_models:
+            lines.append(f"model: {claude_models[source_name]}")
+        if source_name in claude_disallowed_tools:
+            lines.append(f"disallowedTools: {claude_disallowed_tools[source_name]}")
     elif platform == "zcode":
         lines.append("model: glm-5.3-flash")
     elif platform in ("codebuddy", "workbuddy"):
@@ -389,6 +422,16 @@ for source in sorted(source_dir.glob("*.toml")):
             lines.append(f"disallowedTools: {disallowed}")
     elif platform == "opencode":
         lines.append("mode: subagent")
+        if re.search(r'^sandbox_mode\s*=\s*"read-only"\s*$', source_header, re.MULTILINE):
+            lines += [
+                "permissions:",
+                "  - action: edit",
+                '    resource: "*"',
+                "    effect: deny",
+                "  - action: shell",
+                '    resource: "*"',
+                "    effect: deny",
+            ]
     elif platform == "cursor":
         lines.append("model: inherit")
         if re.search(r'^sandbox_mode\s*=\s*"read-only"\s*$', source_header, re.MULTILINE):
@@ -396,24 +439,24 @@ for source in sorted(source_dir.glob("*.toml")):
     elif platform == "github-copilot":
         copilot_tool_list = copilot_tools.get(source_name, ["*"])
         lines.append("tools: " + json.dumps(copilot_tool_list, ensure_ascii=False))
-        lines.append("infer: true")
+        lines.append("disable-model-invocation: false")
+        lines.append("user-invocable: true")
         lines.append(f"include-custom-instructions: {'false' if source_name == 'docs_research' else 'true'}")
-    elif platform == "antigravity":
+    elif platform in ("antigravity", "antigravity-cli"):
         lines.append("tools:")
-        for tool in antigravity_tools.get(source_name, []):
+        for tool in antigravity_tools[platform].get(source_name, []):
             lines.append(f"  - {tool}")
-        lines += ["subagent: true", "mainAgent: true", "model: inherit"]
+        lines += ["subagent: true", "mainAgent: true", "model: inherit", "inheritCustomizations: true"]
         command_policy = "off" if source_name == "docs_research" else "sandbox"
         lines.append(f"commandExecutionPolicy: {json.dumps(command_policy)}")
 
     effort_fields = {
         "claude": ("effort", {"low", "medium", "high", "xhigh", "max"}, ("model", "effort")),
         "zcode": ("thoughtLevel", {"low", "high", "max"}, ("model", "thoughtLevel")),
-        # CodeBuddy's project-agent schema documents model, but not per-agent effort.
-        "codebuddy": (None, set(), ("model", "effort")),
+        "codebuddy": ("effort", {"minimal", "low", "medium", "high", "xhigh", "max"}, ("model", "effort")),
         # WorkBuddy has no directly documented per-agent model or effort fields.
         "workbuddy": (None, set(), ("model", "effort", "thoughtLevel", "reasoningEffort", "reasoning_effort", "model_reasoning_effort", "reasoningLevel", "reasoning_level", "thinking", "thinkingLevel", "thinking_level")),
-        # OpenCode v2 puts provider request overrides under request.body.
+        # OpenCode V2 encodes effort via model #variant (request.body is not sent to the model).
         "opencode": (None, set(), ("model", "request", "reasoningEffort", "variant")),
         # Cursor carries model-specific effort in model parameters; no separate effort field.
         "cursor": (None, set(), ("model",)),
@@ -421,21 +464,23 @@ for source in sorted(source_dir.glob("*.toml")):
         "github-copilot": ("reasoningEffort", {"low", "medium", "high"}, ("model", "models", "reasoningEffort")),
         # Antigravity supports model tiers but has no documented per-agent effort field.
         "antigravity": (None, set(), ("model",)),
+        "antigravity-cli": (None, set(), ("model",)),
     }
     reasoning_fields = {
         "claude": {"effort"},
         "zcode": {"thoughtLevel"},
-        "codebuddy": set(),
+        "codebuddy": {"effort"},
         "workbuddy": {"effort", "thoughtLevel", "reasoningEffort", "reasoning_effort", "model_reasoning_effort", "reasoningLevel", "reasoning_level", "thinking", "thinkingLevel", "thinking_level"},
         "opencode": {"reasoningEffort", "variant"},
         "cursor": set(),
         "github-copilot": {"reasoningEffort"},
         "antigravity": set(),
+        "antigravity-cli": set(),
     }
     default_effort_field, accepted_efforts, preserved_setting_keys = effort_fields[platform]
     if platform == "github-copilot":
         target_file = target_dir / f"{target_name}.agent.md"
-    elif platform == "antigravity":
+    elif platform in ("antigravity", "antigravity-cli"):
         target_file = target_dir / target_name / "agent.md"
     else:
         target_file = target_dir / f"{target_name}.md"
@@ -469,39 +514,16 @@ for source in sorted(source_dir.glob("*.toml")):
                         continue
                     old_index += 1
 
-    if source_effort and platform == "opencode" and not existing_reasoning_keys:
-        if "request" not in existing_setting_keys:
-            lines += ["request:", "  body:", f"    reasoningEffort: {json.dumps(source_effort)}"]
-        else:
-            request_line = next((i for i, line in enumerate(existing_setting_lines) if re.match(r"^request\s*:\s*$", line)), None)
-            if request_line is None:
-                print(f"  ! skipped OpenCode reasoning effort for {target_name}: preserving a non-block request setting")
-            else:
-                request_indent = len(existing_setting_lines[request_line]) - len(existing_setting_lines[request_line].lstrip())
-                request_end = request_line + 1
-                while request_end < len(existing_setting_lines) and (existing_setting_lines[request_end].startswith((" ", "\t")) or not existing_setting_lines[request_end].strip()):
-                    request_end += 1
-                body_key_line = next((i for i in range(request_line + 1, request_end) if re.match(r"^\s+body\s*:", existing_setting_lines[i])), None)
-                if body_key_line is not None and not re.match(r"^\s+body\s*:\s*$", existing_setting_lines[body_key_line]):
-                    print(f"  ! skipped OpenCode reasoning effort for {target_name}: preserving an inline request.body value")
-                else:
-                    if body_key_line is None:
-                        body_indent = request_indent + 2
-                        existing_setting_lines[request_end:request_end] = [" " * body_indent + "body:", " " * (body_indent + 2) + f"reasoningEffort: {json.dumps(source_effort)}"]
-                    else:
-                        body_indent = len(existing_setting_lines[body_key_line]) - len(existing_setting_lines[body_key_line].lstrip())
-                        existing_setting_lines[body_key_line + 1:body_key_line + 1] = [" " * (body_indent + 2) + f"reasoningEffort: {json.dumps(source_effort)}"]
-                    print(f"  ✓ added OpenCode request.body.reasoningEffort: {target_file}")
-    elif source_effort and default_effort_field and not (existing_reasoning_keys & reasoning_fields[platform]):
+    if source_effort and default_effort_field and not (existing_reasoning_keys & reasoning_fields[platform]):
         if source_effort in accepted_efforts:
             lines.append(f"{default_effort_field}: {json.dumps(source_effort)}")
             if platform == "claude" and source_name in claude_models:
                 print(f"  ! Claude effort '{source_effort}' may depend on model support for {claude_models[source_name]}")
         else:
             print(f"  ! skipped unsupported {platform} reasoning effort '{source_effort}' for {target_name}")
-    elif source_effort and platform in ("codebuddy", "workbuddy"):
+    elif source_effort and platform == "workbuddy":
         print(f"  ! skipped reasoning effort for {target_name}: no documented per-agent effort field")
-    elif source_effort and platform in ("cursor", "antigravity"):
+    elif source_effort and platform in ("cursor", "opencode", "antigravity", "antigravity-cli") and not existing_reasoning_keys:
         print(f"  ! no separate per-agent effort field for {platform}; retaining the target model setting or platform default")
 
     if existing_setting_lines:
@@ -534,7 +556,10 @@ for i, line in enumerate(lines):
     if line.rstrip("\n") == marker:
         rule_end = i
         break
-rule = "".join(lines[:rule_end]).replace(from1, to1).replace(from2, to2)
+rule = "".join(lines[:rule_end])
+if " " in to1:
+    rule = rule.replace(f"- `{from1}`", f"- A {to1[2:]}" if to1.startswith("a ") else f"- {to1.capitalize()}").replace(f"`{from1}`", to1)
+rule = rule.replace(from1, to1).replace(from2, to2)
 Path(path).write_text(rule + "".join(lines[rule_end:]), encoding="utf-8")
 PY
 }
@@ -680,9 +705,9 @@ sync_platform() {
       copy_skill_tree "$TMP_DIR/.agents/skills" "$PROJECT_DIR/.agents/skills" github-copilot
       generate_agents "$TMP_DIR/.codex/agents" "$PROJECT_DIR/.github/agents" github-copilot
       ;;
-    antigravity)
-      copy_skill_tree "$TMP_DIR/.agents/skills" "$PROJECT_DIR/.agents/skills" antigravity
-      generate_agents "$TMP_DIR/.codex/agents" "$PROJECT_DIR/.agents/agents" antigravity
+    antigravity|antigravity-cli)
+      copy_skill_tree "$TMP_DIR/.agents/skills" "$PROJECT_DIR/.agents/skills" "$PLATFORM"
+      generate_agents "$TMP_DIR/.codex/agents" "$PROJECT_DIR/.agents/agents" "$PLATFORM"
       ;;
   esac
 }
@@ -748,6 +773,10 @@ case "$PLATFORM" in
   antigravity)
     ENTRIES+=( ".agents/" )
     HEADER="# Antigravity / project-local config"
+    ;;
+  antigravity-cli)
+    ENTRIES+=( ".agents/" )
+    HEADER="# Antigravity CLI / project-local config"
     ;;
 esac
 if [ ! -f "$GITIGNORE" ]; then

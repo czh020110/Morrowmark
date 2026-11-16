@@ -63,7 +63,8 @@ The agent may still restructure topic layout and indexes, with these boundaries:
    | Codex, ZCode, OpenCode | `~/.agents/skills/` |
    | Cursor | `~/.cursor/skills/` |
    | GitHub Copilot | `~/.copilot/skills/` |
-   | Google Antigravity | `~/.gemini/antigravity/skills/` |
+   | Google Antigravity App (2.0) | `~/.gemini/config/skills/` (or `~/.gemini/config/skills.json`) |
+   | Google Antigravity IDE | `~/.gemini/antigravity/skills/` (also supports `~/.gemini/config/skills/`) |
    | Antigravity CLI | `~/.gemini/antigravity-cli/skills/` |
    | Claude Code | `~/.claude/skills/` |
    | CodeBuddy | `~/.codebuddy/skills/` |
@@ -76,7 +77,7 @@ The agent may still restructure topic layout and indexes, with these boundaries:
    npx skills add czh020110/morrowmark@sync-morrowmark --global
    ```
 
-   The `@sync-morrowmark` suffix selects this entry Skill directly. Select a supported client if the CLI prompts. WorkBuddy is not currently in the CLI's agent list; its client directory is linked to the registered source during project setup. The global registration lets the Skill update itself with `npx skills update --global sync-morrowmark`; project configuration is synced separately in step 2. See the [Skills CLI documentation](https://github.com/vercel-labs/skills) for supported agents and options.
+   The `@sync-morrowmark` suffix selects this entry Skill directly. Select a supported client if the CLI prompts. WorkBuddy is not currently in the CLI's agent list; its client directory is linked to the registered source during project setup. Skills CLI currently writes `--agent antigravity` to `~/.gemini/antigravity/skills/` (IDE path), so on Antigravity App (2.0) `sync-morrowmark` also links `~/.gemini/config/skills/` when not already registered via `~/.gemini/config/skills.json`. The global registration lets the Skill update itself with `npx skills update --global sync-morrowmark`; project configuration is synced separately in step 2. See the [Skills CLI documentation](https://github.com/vercel-labs/skills) for supported agents and options.
 
    Replace any earlier global installation with this renamed skill before the next sync.
 
@@ -88,7 +89,7 @@ The agent may still restructure topic layout and indexes, with these boundaries:
 
 2. In the target repository, invoke the globally installed `sync-morrowmark` Skill. It first updates its registered global source with `npx skills update --global sync-morrowmark`, then runs the script to sync this repository's platform configuration. For platforms the Skills CLI does not recognize, the Skill links the platform's global directory to the CLI-managed source before running the script.
 
-The sync generates the platform's agent and skill configuration and adds project memory templates. Cursor and GitHub Copilot use the shared `.agents/skills/` directory with agents in `.cursor/agents/` and `.github/agents/`; Antigravity uses `.agents/skills/` and `.agents/agents/`. It preserves existing custom prompts, accumulated memory bodies, and same-named agents' supported model or reasoning settings.
+The sync generates the platform's agent and skill configuration and adds project memory templates. Cursor and GitHub Copilot use the shared `.agents/skills/` directory with agents in `.cursor/agents/` and `.github/agents/`; Antigravity App (`antigravity`) and Antigravity CLI (`antigravity-cli`) share `.agents/skills/` and `.agents/agents/` with surface-matched subagent tool names. It preserves existing custom prompts, accumulated memory bodies, and same-named agents' supported model or reasoning settings.
 
 ## Project Memory
 
@@ -147,5 +148,5 @@ With no direction, the skill checks local and remote state, recommends `pull`, `
 
 ## Subagents
 
-- `collect_update_memory` — audits memory topic structure and performs full memory syncs.
-- `docs_research` — looks up external technical documentation without inspecting local project code.
+- `collect_update_memory` (`collect-update-memory` on generated platforms) — audits memory topic structure and performs full memory syncs.
+- `docs_research` (`docs-research` on generated platforms) — looks up external technical documentation without inspecting local project code.
