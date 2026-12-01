@@ -4,7 +4,8 @@ This repository's long-term project memory lives in `.project-memory/`. Memory u
 
 ## Task Routing
 
-- Every new task first uses `read-index-memory` to read all topic indexes, then reads only the bodies relevant to the task; a task that touches an area designed but not built yet also reads that `Plan/` body.
+- At the start of a new session, first use `read-index-memory` to read `[MUST-READ]` global constraint declarations (`Boundary`/`Preferences`), active topic indexes (or L0 `MEMORY.md` `#`–`######` outlines when large, then drill down with `--section`/`--topics`/`--query`/`--path`/`--changed`), and open `TODO` items; within the same session, reuse the already-loaded index/outline for follow-up tasks unless `.project-memory/` changed, was synced, or context compaction dropped it.
+- Read applicable `[MUST-READ]` bodies and other task-relevant bodies on demand; for long bodies (> ~80 lines), prefer `read_index_memory.py --outline <file>` to inspect its `#`–`######` heading directory first, then load only the needed section via `--section`. A task that touches an area designed but not built yet also reads that `Plan/` body.
 - Pure consultation, code review, or external research does not enter the modification loop; the memory-reading, documentation-lookup and output constraints still apply.
 - Adding, fixing, refactoring, configuration, tests, docs or prompt syncs are "modification tasks" and follow the loop below.
 
@@ -75,7 +76,7 @@ Commit only when the user explicitly asks to commit/save changes, and use the `g
 
 - TODO is user-maintained; do not add or change entries unless the user explicitly asks. If the user asks to continue TODOs without naming an item, ask which item to take based on TODO and Plan, and make a recommendation.
 - Plan records only settled intended designs, including parts not yet implemented; do not record candidates or unresolved decisions. Use `draft-long-term-plan` only on explicit request; use `collect-update-memory` only on explicit request for a full or staged memory sync. `update-memory` does not edit Plan; `collect-update-memory` may repair its structure only, never its designs.
-- Mark each Plan item `[ ]` (not implemented), `[-]` (in progress), or `[x]` (implemented and verified). Keep implemented entries and write the resulting fact to the matching topic (`Design` for code design) after verification. Remove rejected or cancelled designs without writing a fact.
+- Mark each Plan item `[ ]` (not implemented), `[-]` (in progress), or `[x]` (implemented and verified). Keep implemented entries and write the resulting fact to the matching topic (`Design` for code design) after verification. Once **every** design unit in a `Plan/` body is marked `[x]` and its facts are recorded, move its `Plan/MEMORY.md` entry under `## Implemented Archive` without deleting the design body, so routine reads stay focused on active plans. Remove rejected or cancelled designs without writing a fact.
 
 ---
 

@@ -93,9 +93,14 @@ The sync generates the platform's agent and skill configuration and adds project
 
 ## Project Memory
 
-Memory lives in `.project-memory/` and uses an index-and-body layout. Each topic's `MEMORY.md` routes agents to separate topic bodies; put durable facts in the relevant body.
+Memory lives in `.project-memory/` and uses a unified **Markdown outline (`#`–`######`)** progressive layout across both topic indexes and bodies:
 
-All supported clients use this same `.project-memory/` directory in the target repository. Existing memory does not need to be migrated when changing clients. Run `sync-morrowmark` for the target client to generate or update its memory-loading instructions; the memory files remain shared, while the client-specific configuration changes.
+- **`[MUST-READ]` global constraints without truncation:** `Boundary/`, `Preferences/`, and `always_read: true` bodies are flagged `[MUST-READ]` rather than inlined into index output, so the agent reads applicable constraints through the same progressive workflow without overflowing context.
+- **Adaptive L1 / L0 `MEMORY.md` outline routing:** Each topic has one `MEMORY.md` grouped under `#`–`######` headings (higher-level than body headings). `read_index_memory.py` outputs full active indexes for small repositories, and automatically switches to L0 — printing the complete `#`–`######` heading outline of every populated `MEMORY.md` with line ranges — once active indexes exceed `--max-bytes`, with drill-down flags (`--section`, `--topics`, `--query`, `--path`, `--changed`).
+- **In-file `#`–`######` outlines & section loads:** Non-trivial bodies organize sections under `#`–`######` headings so `--outline <file>` exposes an in-file directory with line ranges and `--section <file> <heading>` loads only the needed section.
+- **Cold/hot separation & staleness:** Fully `[x]` `Plan/` entries move under `## Implemented Archive` in `Plan/MEMORY.md` (hidden by default; `--include-archived` shows them), completed `- [x]` TODO lines are hidden by default (`--include-completed-todo`), and `sources`/`verified_commit` frontmatter enables rename-aware `[STALE]` warnings and deterministic checks via `validate_memory.py`.
+
+All supported clients use this same `.project-memory/` directory (and shared `.project-memory/.cache/` for sync config and incremental baselines) in the target repository. Existing memory does not need to be migrated when changing clients. Run `sync-morrowmark` for the target client to generate or update its memory-loading instructions; the memory files remain shared, while the client-specific configuration changes.
 
 | Directory | Purpose |
 | --- | --- |

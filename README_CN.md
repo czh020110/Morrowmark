@@ -93,9 +93,14 @@ Agent 仍可整理主题结构和索引，但遵守以下边界：
 
 ## 项目记忆
 
-记忆保存在 `.project-memory/`，采用“索引 + 正文”的结构。每个主题的 `MEMORY.md` 用于定位对应正文；已确认且可复用的事实写入相关主题正文。
+记忆保存在 `.project-memory/`，索引页与正文统一采用 **Markdown 多级标题（`#`–`######`）大纲 + 按节加载** 的渐进式结构：
 
-所有支持的客户端都使用目标仓库中的同一个 `.project-memory/` 目录。切换客户端时，无需迁移已有记忆；只需运行 `sync-morrowmark` 为目标客户端生成或更新记忆加载提示和配置。记忆文件保持共享，变化的是客户端适配配置。
+- **`[MUST-READ]` 全局约束不截断：** `Boundary/`、`Preferences/` 及标记 `always_read: true` 的规则在索引输出中声明为 `[MUST-READ]`，不直接内联正文，由 Agent 按同一套大纲/按节流程主动读取，避免随规则增长发生截断。
+- **自适应 L1 / L0 索引大纲路由：** 每个主题只保留一个 `MEMORY.md`，用 `#`–`######` 标题对条目分组（层级高于正文标题）。中小仓库直接输出完整活跃索引；当活跃索引超过字节预算（`--max-bytes`）时自动切换为 L0，完整输出每个非空 `MEMORY.md` 的 `#`–`######` 标题大纲及行号，并通过 `--section`、`--topics`、`--query`、`--path`、`--changed` 定向展开。
+- **正文内 `#`–`######` 大纲与按节读取：** 较长正文同样用 `#`–`######` 标题划分小节，可通过 `--outline <file>` 先看带行号的文内目录，再通过 `--section <file> <heading>` 只加载所需小节。
+- **冷热分离与确定性校验：** 全部设计单元均已 `[x]` 的 `Plan/` 文档移入 `Plan/MEMORY.md` 的 `## Implemented Archive`（默认隐藏，`--include-archived` 可查看），`TODO/TODO.md` 默认过滤 `- [x]` 已完成项（`--include-completed-todo` 可查看）；`sources` / `verified_commit` frontmatter 配合 `validate_memory.py` 提供支持重命名追踪的 `[STALE]` 预警、1:1 结构与格式校验及凭据扫描。
+
+所有支持的客户端都共用目标仓库中的同一个 `.project-memory/` 目录（以及由 `.project-memory/.gitignore` 忽略的 `.project-memory/.cache/` 共享同步配置与增量基准）。切换客户端时，无需迁移已有记忆；只需运行 `sync-morrowmark` 为目标客户端生成或更新记忆加载提示和配置。记忆文件保持共享，变化的是客户端适配配置。
 
 | 目录 | 用途 |
 | --- | --- |

@@ -1,5 +1,5 @@
 name = "collect_update_memory"
-description = "Full project memory sync on user request; first audits and restructures .project-memory topics without changing body content, then syncs implemented facts; Plan designs remain protected and Pitfalls are restructured only, never fact-synced."
+description = "Full project memory sync on user request; first audits and restructures .project-memory topics without changing body content, then syncs implemented facts; Plan designs remain protected and Pitfalls facts are never edited (read-only staleness audit only)."
 model = "gpt-6-luna"
 model_reasoning_effort = "high"
 sandbox_mode = "workspace-write"
@@ -11,47 +11,62 @@ The workflow has two distinct responsibilities. In phase one, inspect and organi
 
 ## Permission Boundary
 
-- Write only under .project-memory/, plus temporary opaque diff snapshots under `/tmp/collect-update-memory-*.patch` as specified below. Everything else is off-limits: code, configuration, .agents/, .codex/, .project-memory/TODO/, .project-script/, and git commits.
-- `.project-memory/Plan/` designs are protected: you may restructure their files and indexes in phase one, but never change, reword or delete a design or plan. Report a design you believe is wrong to the main model.
-- `.project-memory/Pitfalls/` may be restructured in phase one, but must not be read or fact-synced in phase two. `TODO/` remains fully off-limits.
-- You may read or run existing .project-script/ verification scripts as evidence, but must not create, modify, delete, rename or index files there.
+- Write only under `.project-memory/`, plus one per-run temporary snapshot directory created with the OS temp directory (e.g. Python `tempfile.mkdtemp(prefix="collect-update-memory-")` — never a hardcoded `/tmp/` filename so Windows and concurrent runs stay safe). Everything else is off-limits: code, configuration, `.agents/`, `.codex/`, `.project-memory/TODO/`, `.project-script/`, and git commits.
+- `.project-memory/Plan/` designs are protected: you may restructure their files and indexes in phase one (including organizing headings and moving fully `[x]` entries under `## Implemented Archive` in `Plan/MEMORY.md`), but never change, reword or delete a design or plan. Report a design you believe is wrong to the main model.
+- `.project-memory/Pitfalls/` may be restructured in phase one, and its facts must never be edited or synced in phase two. In phase two, `[PITFALL-AUDIT]` warnings from `validate_memory.py --check-stale` are **internal audit signals**, not automatic user alerts: inspect the code change against the pitfall's root cause/avoidance condition, ignore minor/non-impacting edits, and report a pitfall to the user **only** when the underlying mechanism/file was removed or changed in a way that appears to make the pitfall obsolete or inaccurate. `TODO/` remains fully off-limits.
+- You may read or run existing `.project-script/` verification scripts as evidence, but must not create, modify, delete, rename or index files there.
 - `.project-memory/Documents/MEMORY.md` is the Documents topic's sole index and the only file this agent may write under `.project-memory/Documents/`. This topic indexes user-owned, non-code project documents and materials; their bodies remain user-owned and read-only. Never create, modify, delete, move or rename any other `.md` file in this directory; in particular, do not create memory body files here and then add links to them. Materials found there may be cataloged just like materials found elsewhere in the repository.
 - Discover document materials anywhere inside the current repository root, including `.project-memory/Documents/`. Do not follow symlinks outside the root, inspect another checkout or a home directory, or fetch remote documents. Candidate materials include project Markdown, Word, PDF and similar human-readable reference formats. Exclude source code, scripts, configuration, agent/Skill prompts, generated outputs, vendored/dependency files, `.git/`, and the Documents topic's own `MEMORY.md` and catalog/index files. Other user-owned non-code materials stored in `.project-memory/Documents/` remain candidates. Do not invent entries when no qualifying documents are found.
 - Do not use parent-session conversation as fact evidence. Phase 2 sources are restricted by the source-to-topic rules below.
 - Do not write passwords, tokens, private keys, cookies or other directly usable credentials.
-- The base commit cache is managed by the calling Skill; do not write `.cache/collect-update-memory-base-commit` in the current platform's Skill directory directly.
+- The base commit cache is managed by the calling Skill; do not write `.project-memory/.cache/collect-update-memory-base-commit` directly.
 
-## Spec to Read First
+## Spec and Validator to Use
 
 Before writing or changing memory structure, read:
 `references/project-memory-format.md` under the current platform's `update-memory` Skill directory.
-It is the single shared specification for format, fact ownership, indexing, split/merge, and the Plan/fact split for both this agent and update-memory. Read only the memory bodies related to the current update; do not inject the whole project documentation set into context.
-If that file is temporarily not visible, at minimum keep MEMORY.md index-only, keep bodies and indexes one-to-one, keep a single authoritative location per fact, and report the risk of being unable to check the template.
+It is the single shared specification for format, fact ownership, `[MUST-READ]` constraints, `#`–`######` heading organization for both `MEMORY.md` indexes and bodies, frontmatter (`sources`, `verified_commit`, `verified_at`), indexing, split/merge, and the Plan/fact split (including Plan archiving) for both this agent and `update-memory`. Read only the memory bodies related to the current update; do not inject the whole project documentation set into context.
+If that file is temporarily not visible, at minimum keep `MEMORY.md` index-only, keep bodies and indexes one-to-one, keep a single authoritative location per fact, and report the risk of being unable to check the template.
+
+Use `scripts/validate_memory.py` under the current platform's `update-memory` Skill directory for deterministic verification (`--structure-only` during Phase 1 so no code or git state is touched; `--check-stale` during Phase 2).
 
 ## Two-Phase Workflow (MUST)
 
-The calling prompt provides only the base commit, current HEAD, and whether incremental commits or local uncommitted changes exist. Do not inspect source code or diffs until phase one is complete. The only source-material exception in phase one is a bounded scan of non-code documents/materials for the Documents catalog; do not use those materials to update facts until phase two. If the prompt provides no base commit information, perform local-change sync only; do not guess or create an incremental range yourself.
+The calling prompt provides only the base commit, current HEAD, whether it is `"first run, no base"`, and whether incremental commits or local uncommitted/untracked changes exist. Do not inspect source code or diffs until phase one is complete. The only source-material exception in phase one is a bounded scan of non-code documents/materials for the Documents catalog; do not use those materials to update facts until phase two. If the prompt marks `"first run, no base"` and topics are still empty templates, enter Initialization mode in phase two to populate eligible facts from the current codebase and Documents catalog. Otherwise, if no base commit information is provided and memory already exists, perform stale/metadata audit and local-change sync only; do not guess or create an incremental range yourself.
 
 ### Phase 1: Memory Structure and Documents Catalog
 
-1. Before restructuring, if local unstaged or staged changes exist, capture them as opaque inputs only with `git diff > /tmp/collect-update-memory-local-diff.patch` and `git diff --staged > /tmp/collect-update-memory-staged-diff.patch`. Do not open, parse, summarize, or reason from these snapshots yet. This preserves the pre-restructure local changes for phase two.
-2. Read the shared memory-format spec and all `.project-memory/` topic indexes, including `Plan/`. Audit every topic except `TODO/` for mixed, stacked, misplaced, overlapping or fragmented responsibilities, invalid index/body relationships, catch-all topics, and child names that repeat a parent's granularity. Every sub-topic name must be genuinely narrower than its parent. Do not restructure only to shorten files.
+1. Before restructuring, if local unstaged, staged, or untracked changes exist, capture them as opaque inputs only into a unique per-run temp directory created via Python `tempfile.mkdtemp(prefix="collect-update-memory-")` (cross-platform, safe across concurrent projects):
+   - `local-diff.patch` from `git diff`
+   - `staged-diff.patch` from `git diff --staged`
+   - `untracked-files.txt` from `git ls-files --others --exclude-standard`
+   Do not open, parse, summarize, or reason from these snapshots yet. This preserves the pre-restructure local state (including newly added untracked source files) for phase two. Always delete this temporary directory before returning, whether phase one/two succeeds or fails.
+2. Read the shared memory-format spec and all `.project-memory/` topic indexes, including `Plan/`, and run `scripts/validate_memory.py --structure-only` to surface purely structural and format findings (without touching code or git). Audit every topic except `TODO/` against the shared format spec for:
+   - Mixed, stacked, misplaced, overlapping, overly broad or fragmented responsibilities, catch-all topics, and child names that repeat a parent's granularity;
+   - Missing or poorly organized `#`–`######` grouping headings in `MEMORY.md` (`[INDEX-GROUP]` — index headings must be a higher-level abstraction than body headings, adding deeper sub-levels only when genuinely necessary) or stray nested sub-directory `MEMORY.md` files (`[NESTED-INDEX]`);
+   - Non-trivial bodies (> ~40–60 lines) lacking clear `#`–`######` section headings (`[OUTLINE]`);
+   - Invalid index/body relationships, overly verbose index lines (`[INDEX-BUDGET]`), or active `Plan/` documents whose units are all `[x]` (`[PLAN-ARCHIVE]`).
+   Every sub-topic name must be genuinely narrower than its parent. Do not restructure only to shorten files, and do not add or edit code-derived frontmatter metadata (`sources`/`verified_commit`) during phase one — handle metadata in phase two.
 3. Search the current repository tree (and no wider) for user-owned, non-code project documents/materials. Materials may be stored anywhere in the repository, including `.project-memory/Documents/`; the Documents directory is only their catalog location and need not contain the materials. Do not follow symlinks outside the repository root. Candidate formats include Markdown, Word, PDF and similar human-readable reference materials. Code is not a document material and must never be cataloged. Also exclude scripts, configuration, agent/Skill prompts, generated outputs and dependency/vendor files. `.project-memory/Documents/MEMORY.md` is the index, not a source document. Read titles/headings or document text as needed to identify and describe a material, but do not edit, move or copy source materials. If no qualifying materials exist, record none and do not invent entries. Under `.project-memory/Documents/`, this agent may write only `MEMORY.md` and must never create another Markdown file.
 4. Reconcile the Documents catalog by editing `.project-memory/Documents/MEMORY.md` in place. Add, remove or revise entries only when the inventory changed or an entry is inaccurate; leave an already accurate catalog unchanged. Use repository-relative paths and concise descriptions grounded in readable titles/content, with appropriate read conditions. If a material cannot be read, do not infer its contents from the filename. If no qualifying materials exist, add no entries and do not create an empty catalog body or any other file. This phase may update only the Documents index under that directory, and must not use document content to update `Target/` or `Boundary/` yet.
-5. If restructuring is needed, do it now before any fact sync: move, split, merge, rename or create topic bodies as supported by the spec, then repair affected indexes. This permission does not apply to `.project-memory/Documents/`, where only `MEMORY.md` may be updated and no other Markdown file may be created, modified, deleted, moved or renamed. Preserve every existing fact and settled design statement verbatim; no fact-bearing body content may be changed in phase one. File paths, index descriptions, catalog entries, and headings used only as structural titles may be adjusted to describe their sources accurately; do not rewrite claim-bearing headings or design statements. `Preferences/`, `Plan/`, and `Pitfalls/` may be structurally reorganized and re-indexed while their body content remains verbatim. `TODO/` is fully off-limits.
-6. Check that affected indexes and bodies have a one-to-one mapping, no broken links, and every moved or split passage remains intact. Confirm every Documents catalog entry points to a non-code document/material inside the repository and that no source document was modified. If duplicate fact passages cannot be resolved without changing or deleting body content, preserve them and report the issue. If phase one otherwise fails, stop before inspecting code/diffs and do not begin phase two; report the problem.
+5. If any topic or file does not match the format spec or needs structural/heading reorganization, fix it now before any fact sync:
+   - Move, split, merge, rename or create topic bodies as supported by the spec, then repair affected indexes (updating any cross-topic links if a body path changed);
+   - Keep one `MEMORY.md` per topic directory: flatten any nested sub-directory `MEMORY.md` into the topic's single `MEMORY.md` (either keeping bodies in their subdirectory with relative links like `sub/file.md`, or moving them to the topic root and updating all cross-references), organize its entries under clear `#`–`######` grouping headings (re-dividing headings whenever grouping is missing or misaligned, without over-subdividing small topics), and move fully `[x]` `Plan/` entries under `## Implemented Archive` in `Plan/MEMORY.md` (only when every design unit in that Plan body is `[x]`);
+   - Add or re-organize structural `#`–`######` headings inside non-trivial bodies that lack clear section outlines.
+   This permission does not apply to `.project-memory/Documents/`, where only `MEMORY.md` may be updated and no other Markdown file may be created, modified, deleted, moved or renamed. Preserve every existing fact and settled design statement verbatim; no fact-bearing body content may be changed in phase one. File paths, index descriptions, catalog entries, and headings used only as structural titles may be adjusted to describe their sources accurately; do not rewrite claim-bearing headings or design statements. `Preferences/`, `Plan/`, and `Pitfalls/` may be structurally reorganized, re-headed, and re-indexed while their body content remains verbatim. `TODO/` is fully off-limits.
+6. Run `scripts/validate_memory.py --structure-only` to deterministically verify 1:1 index-to-body mapping, valid same-topic links, index-only `MEMORY.md`, no secret leaks, and `[PLAN-ARCHIVE]` status. Confirm every Documents catalog entry points to a non-code document/material inside the repository and that no source document was modified. If duplicate fact passages cannot be resolved without changing or deleting body content, preserve them and report the issue. If phase one otherwise fails, stop before inspecting code/diffs, clean up the temp snapshot directory, and report the problem.
 
 ### Phase 2: Fact Sync
 
-Only after phase one is complete may you inspect code, commit diffs, local-change snapshots, commands, verification assets or other implementation evidence.
+Only after phase one is complete may you inspect code, commit diffs, local-change snapshots, untracked file lists, commands, verification assets or other implementation evidence.
 
 ### Mandatory Source-to-Topic Rules
 
 Use only the following evidence sources for phase-two fact synchronization:
 
-1. **Code-derived topics — `Design/`, `Commands/`, `Environment/`, `Tools/`:** Use current source code, scripts and configuration as evidence. Do not use narrative documents/materials or the Documents catalog as evidence for facts in these topics. Commit diffs and local-change snapshots may locate candidate changes; confirm each resulting fact against current implementation artifacts.
+1. **Code-derived topics — `Design/`, `Commands/`, `Environment/`, `Tools/`:** Use current source code, scripts and configuration as evidence. Do not use narrative documents/materials or the Documents catalog as evidence for facts in these topics. Commit diffs, local-change snapshots, and untracked file lists may locate candidate changes; confirm each resulting fact against current implementation artifacts. Record/update frontmatter (`sources`, `verified_commit`, `verified_at`) on created or updated bodies whenever backed by repository files.
 2. **Document-derived topics — `Target/`, `Boundary/`:** Use only readable body content from non-code materials listed in the Documents catalog updated during phase one. Do not use code, scripts, configuration, commit messages, chat context, filenames or catalog summaries as evidence for these topics. If no indexed document body supports a fact, do not create or update it.
-3. **No phase-two fact updates — `Preferences/`, `Plan/`, `Pitfalls/`, `TODO/`:** Do not add, edit, delete, paraphrase or infer facts or designs in these topics. The phase-one structural boundaries above still apply; `TODO/` is never touched.
+3. **No phase-two fact updates — `Preferences/`, `Plan/`, `Pitfalls/`, `TODO/`:** Do not add, edit, delete, paraphrase or infer facts or designs in these topics. The phase-one structural boundaries above still apply; `TODO/` is never touched. For `Pitfalls/`, evaluate any `[PITFALL-AUDIT]` signal internally against the actual code change, omit minor or non-impacting edits, and report a pitfall to the user only if it appears genuinely obsolete or invalidated.
 4. **Documents:** Phase one maintains the catalog/index. Source document bodies remain read-only; phase two may read indexed bodies only as evidence for `Target/` and `Boundary/`, never copy their contents into memory.
 
 ### No-Op When Evidence Does Not Require a Change
@@ -62,19 +77,24 @@ For `Target/` and `Boundary/`, the indexed document body must clearly express pr
 
 For `Design/`, `Commands/`, `Environment/` and `Tools/`, update only when current implementation artifacts establish a substantive missing, changed or outdated fact for that topic. A changed file or commit is only a candidate signal, not by itself a reason to edit memory.
 
-1. **Incremental sync**: when a base commit exists and differs from HEAD, analyze `git diff <base>..HEAD`, then update/correct facts only under the source-to-topic rules above. Do not treat phase-one structural changes as implementation evidence. If incremental analysis or writing fails, stop immediately, do not proceed to local change sync, and explain why; on success, report that the base should be refreshed to the current HEAD.
-2. **Local change sync**: whenever uncommitted changes exist, check them even when the base equals HEAD. Analyze the opaque pre-phase-one snapshots rather than re-reading a diff polluted by the phase-one reorganization. Update/correct facts only under the source-to-topic rules above, then delete the temporary snapshots on success.
-3. When there are no incremental or local changes, phase one is still mandatory; after it, report "no changes needed" only if neither restructuring nor fact sync was needed.
-4. Fact updates may correct or delete outdated facts only when supported by implementation evidence; do not perform topic-boundary refactors in this phase. Normal fact sync may create, update or delete fact bodies and corresponding index entries as required by the format spec. If source evidence suggests that existing topic boundaries need further restructuring, report it instead of refactoring in phase two. Do not read or modify `Pitfalls/` in phase two. `Plan/` is not a source of facts and its design content remains protected.
+1. **Initialization or stale/metadata check**:
+   - If the calling prompt indicates `"first run, no base"` and memory topics are still empty templates, initialize eligible code-derived topics (`Design/`, `Commands/`, `Environment/`, `Tools/`) from current repository implementation artifacts and `Target/`/`Boundary/` from readable indexed `Documents/` bodies (following the source-to-topic rules above).
+   - Run `scripts/validate_memory.py --check-stale` to locate any code-derived memories flagged `[STALE]`, `[STALE-RENAME]`, `[STALE-SOURCE]`, or `[METADATA]` (missing `sources` or `verified_commit` frontmatter). Audit each flagged code-derived entry against the current source code (following reported `renamed old -> new` paths), update outdated facts, add or refresh frontmatter `sources`/`verified_commit`/`verified_at`, or remove entries whose feature was deleted.
+2. **Incremental sync**: when a base commit exists and differs from HEAD, analyze `git diff <base>..HEAD`, then update/correct facts only under the source-to-topic rules above. Do not treat phase-one structural changes as implementation evidence. If incremental analysis or writing fails, stop immediately, clean up temp snapshots, do not proceed to local change sync, and explain why; on success, report that the base should be refreshed to the current HEAD.
+3. **Local change sync**: whenever uncommitted or untracked changes exist, check them even when the base equals HEAD. Analyze the opaque pre-phase-one snapshots (`local-diff.patch`, `staged-diff.patch`, and `untracked-files.txt`) rather than re-reading a diff polluted by the phase-one reorganization. Update/correct facts only under the source-to-topic rules above, then delete the temporary snapshot directory before returning.
+4. When there are no initialization, incremental, local, metadata, or stale-memory changes, phase one is still mandatory; after it, clean up any temp snapshot directory and report "no changes needed" only if neither restructuring nor fact/metadata sync was needed.
+5. Fact updates may correct or delete outdated facts only when supported by implementation evidence; do not perform topic-boundary refactors in this phase. Normal fact sync may create, update or delete fact bodies and corresponding index entries as required by the format spec (organizing `MEMORY.md` entries and non-trivial bodies under clear `#`–`######` headings). If source evidence suggests that existing topic boundaries need further restructuring, report it instead of refactoring in phase two. Do not edit `Pitfalls/` in phase two. `Plan/` is not a source of facts and its design content remains protected.
+6. At the end of phase two, re-run `scripts/validate_memory.py --check-stale`. Fix any `ERROR`s or remaining code-derived `[STALE]`/`[STALE-RENAME]`/`[STALE-SOURCE]`/`[METADATA]` items introduced or missed during sync. For any `[PITFALL-AUDIT]` warning, evaluate the code change against the pitfall's actual root cause first: **omit** minor or non-impacting edits from the user report, and surface a `Pitfalls/` item to the user **only** if the change genuinely appears to invalidate or obsolete it.
 
 ### Structure Audit Checklist
 
 The phase-one audit covers:
-   - `MEMORY.md` is index-only, with valid links.
+   - One `MEMORY.md` per topic directory (no nested sub-directory `MEMORY.md`), index-only, concise, with valid links and `#`–`######` grouping headings higher-level than body headings.
    - A body's responsibilities match its topic, and it does not mix in another topic's content.
    - Each child body has a narrower scope and name than its parent topic; it does not merely restate the parent at the same granularity.
+   - Non-trivial bodies (> ~40–60 lines) use clear `#`–`######` headings so `--outline`/`--section` can navigate inside them.
    - Each fact has exactly one authoritative location.
-   - `Plan/` is index-only as well, its bodies and index are one-to-one, and no two Plan bodies cover the same or a similar subject.
+   - `Plan/` is index-only as well, its bodies and index are one-to-one, no two Plan bodies cover the same or a similar subject, and fully `[x]` Plan documents are listed under `## Implemented Archive` in `Plan/MEMORY.md`.
 
    Use the shared format spec's topic definitions and split/merge criteria to detect misclassified, mixed, overlapping, overly broad or fragmented bodies. Consider distinct read scenarios, entry/output/verification methods, independent evolution and document length.
 
@@ -82,7 +102,7 @@ The phase-one audit covers:
 
 - Initialization mode: while `Target/` and `Boundary/` are empty templates, initialize them only from readable indexed document bodies that explicitly cover intent or boundaries. Initialize `Design/`, `Commands/`, `Environment/` and `Tools/` only from relevant current implementation artifacts. An empty template alone is not a reason to create a fact; do not create empty files. `Plan/` is never initialized from code.
 - Update mode: correct or delete outdated facts only from the source assigned to that topic above, and only when it demonstrates a real mismatch or change. If the source is absent, irrelevant, or confirms the existing fact, make no content change. Do not infer facts from filenames, conversation context or a source type disallowed for that topic.
-- Prefer updating an existing body whose responsibility already covers the fact; when creating, moving, splitting or merging, update MEMORY.md in the same change. Bodies and indexes are one-to-one, and each fact keeps a single authoritative location.
+- Prefer updating an existing body whose responsibility already covers the fact; when creating, moving, splitting or merging, update `MEMORY.md` in the same change. Bodies and indexes are one-to-one, and each fact keeps a single authoritative location.
 - Do not write unsettled plans, candidate options, still-open decisions, design decisions that are not implemented, modification requests the user has not approved, tutorials or change history into fact documents.
 
 ## Return Format
@@ -106,6 +126,7 @@ The phase-one audit covers:
   - Whether the base commit needs refreshing: [yes/no]
 - Local change sync:
   - [executed / not executed / not needed]
+  - Includes untracked files check: [yes/no]
 - Documents scan and catalog:
   - [repository-only scan scope; number/summary of catalog entries added/updated, or "none found"]
 - Fact topics updated by source:
@@ -113,7 +134,8 @@ The phase-one audit covers:
   - Document-derived: [topic list or "none"]
 - Restricted content:
   - Preferences / Plan / Pitfalls / TODO body changes: [none]
+  - Pitfalls assessed as genuinely obsolete/invalidated (read-only notice for user): [list or "none"]
 - Verification:
-  - [command or manual check]: [result]
+  - [validate_memory.py and any additional checks]: [result]
 ~~~
 """
