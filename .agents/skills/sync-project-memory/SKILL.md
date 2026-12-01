@@ -50,8 +50,10 @@ The script outputs in English; match the keywords in the table below when report
 | `push failed, the remote has newer commits` | Explain that pull-and-merge is needed; ask before running pull |
 | `hit a merge conflict` / `hit a content conflict while merging` | Guide manual resolution (see "Conflict Handling") |
 | `Remote memory repository is not reachable` | Check the URL, whether the GitHub repo exists, and the SSH key / token |
+| `Main repository is on branch` | Pushing from a non-default feature branch updates the shared team memory branch; confirm with the user that branch-specific facts belong in shared memory before continuing or switch back to the default branch |
+| `Worktree hint:` | Secondary `git worktree` checkouts do not copy ignored `.project-memory/`; read-only `read_index_memory.py` can read the primary checkout's memory automatically, or symlink/pull `.project-memory/` into the worktree if writes are needed |
 
-> If `.project-memory/` already has files but is not yet a git repo (for example it was just populated with templates by `sync-morrowmark`), the script brings it under version control and merges automatically; no manual action is needed.
+> If `.project-memory/` already has files but is not yet a git repo (for example it was just populated with templates by `sync-morrowmark`), the script brings it under version control and merges automatically; no manual action is needed. Machine-local config and caches live under `.project-memory/.cache/` (shared across coding clients and excluded via `.project-memory/.gitignore`).
 
 ## Configure URL
 

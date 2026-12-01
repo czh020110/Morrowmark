@@ -62,37 +62,142 @@ detect_project_branch() {
   echo ""
 }
 
+# ============================ Project root detection ============================ #
+#
+# Prefer the current git repository root (excluding .project-memory itself if invoked
+# inside it), then walk upward for .project-memory/, and finally fall back to the
+# script-relative path.
+
+detect_project_dir() {
+  local cur="$PWD"
+  if command -v git &>/dev/null; then
+    local top
+    top=$(git rev-parse --show-toplevel 2>/dev/null || true)
+    if [ -n "$top" ]; then
+      if [ "$(basename "$top")" = ".project-memory" ]; then
+        dirname "$top"
+        return
+      fi
+      echo "$top"
+      return
+    fi
+  fi
+
+  local walk="$cur"
+  while [ "$walk" != "/" ] && [ -n "$walk" ]; do
+    if [ -d "$walk/.project-memory" ]; then
+      echo "$walk"
+      return
+    fi
+    walk=$(dirname "$walk")
+  done
+
+  (cd "$(dirname "$0")/../../../../" && pwd)
+}
+
+# Detect if the current directory is a secondary git worktree whose primary checkout
+# holds .project-memory/.
+detect_primary_worktree_memory() {
+  local project_dir="$1"
+  [ -d "$project_dir/.project-memory" ] && return 0
+  if command -v git &>/dev/null; then
+    local common_dir primary_root
+    common_dir=$(cd "$project_dir" && git rev-parse --git-common-dir 2>/dev/null || true)
+    if [ -n "$common_dir" ]; then
+      case "$common_dir" in
+        /*) primary_root=$(dirname "$common_dir") ;;
+        *)  primary_root=$(cd "$project_dir/$common_dir/.." 2>/dev/null && pwd || true) ;;
+      esac
+      if [ -n "$primary_root" ] && [ "$primary_root" != "$project_dir" ] && [ -d "$primary_root/.project-memory" ]; then
+        echo "$primary_root/.project-memory"
+        return 0
+      fi
+    fi
+  fi
+  echo ""
+}
+
+# Warn when pushing shared memory from a non-default main-repo branch.
+check_main_repo_branch_for_push() {
+  local project_dir="$1"
+  command -v git &>/dev/null || return 0
+  local cur_branch default_ref default_branch
+  cur_branch=$(cd "$project_dir" && git symbolic-ref --short HEAD 2>/dev/null || true)
+  [ -n "$cur_branch" ] || return 0
+  default_ref=$(cd "$project_dir" && git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || true)
+  default_branch="${default_ref#origin/}"
+  if [ -z "$default_branch" ]; then
+    if (cd "$project_dir" && git show-ref --verify --quiet refs/heads/main 2>/dev/null); then
+      default_branch="main"
+    elif (cd "$project_dir" && git show-ref --verify --quiet refs/heads/master 2>/dev/null); then
+      default_branch="master"
+    fi
+  fi
+  if [ -n "$default_branch" ] && [ "$cur_branch" != "$default_branch" ]; then
+    warn "Main repository is on branch '$cur_branch' (default is '$default_branch')"
+    warn "Pushing updates the shared memory branch for all clones; make sure unmerged branch-specific facts are not unintentionally published."
+  fi
+}
+
+# True when a memory directory contains real project memory files (ignoring machine-local
+# cache/gitignore/OS metadata created by `config` before the first pull).
+has_real_local_content() {
+  local dir="$1"
+  [ -d "$dir" ] && [ -n "$(find "$dir" -mindepth 1 -maxdepth 1 ! -name '.cache' ! -name '.gitignore' ! -name '.DS_Store' ! -name 'Thumbs.db' 2>/dev/null)" ]
+}
+
+# Ensure .project-memory/.gitignore excludes machine-local .cache/ files before staging.
+ensure_memory_gitignore() {
+  local intro="$1"
+  local mem_gitignore="$intro/.gitignore"
+  if [ ! -f "$mem_gitignore" ]; then
+    printf '# Machine-local project memory caches (never commit to the shared memory repo)\n.cache/\n.DS_Store\nThumbs.db\n' > "$mem_gitignore"
+    return 0
+  fi
+  if ! grep -qxF ".cache/" "$mem_gitignore" 2>/dev/null && ! grep -qxF ".cache" "$mem_gitignore" 2>/dev/null; then
+    [ -s "$mem_gitignore" ] && [ -n "$(tail -c 1 "$mem_gitignore")" ] && printf '\n' >> "$mem_gitignore"
+    printf '.cache/\n' >> "$mem_gitignore"
+  fi
+}
+
 # ============================ Remote memory repo URL detection ============================ #
 #
-# Single configuration location: .agents/.cache/docs-sync.conf (one plain-text URL line)
-# Written through the config subcommand, not tracked by git, so each device needs its own
-# one-time setup.
+# Primary configuration location: .project-memory/.cache/docs-sync.conf (shared across all
+# coding clients in the same repository, ignored by .project-memory/.gitignore).
+# Falls back to legacy per-client .cache/docs-sync.conf files when migrating.
 
 detect_remote_repo() {
   local project_dir="$1"
-  local cache_conf="$project_dir/.agents/.cache/docs-sync.conf"
-
-  if [ -f "$cache_conf" ]; then
-    local url
-    url=$(head -1 "$cache_conf" | tr -d '[:space:]')
-    [ -n "$url" ] && { echo "$url"; return; }
-  fi
+  local candidate url
+  for candidate in \
+    "$project_dir/.project-memory/.cache/docs-sync.conf" \
+    "$project_dir/.agents/.cache/docs-sync.conf" \
+    "$project_dir/.claude/.cache/docs-sync.conf" \
+    "$project_dir/.codebuddy/.cache/docs-sync.conf" \
+    "$project_dir/.opencode/.cache/docs-sync.conf"
+  do
+    if [ -f "$candidate" ]; then
+      url=$(head -1 "$candidate" | tr -d '[:space:]')
+      [ -n "$url" ] && { echo "$url"; return; }
+    fi
+  done
 
   echo ""
 }
 
-# Write the URL into .agents/.cache/docs-sync.conf
+# Write the URL into .project-memory/.cache/docs-sync.conf (shared across clients)
 write_remote_repo() {
   local project_dir="$1" url="$2"
-  local cache_dir="$project_dir/.agents/.cache"
+  local cache_dir="$project_dir/.project-memory/.cache"
   if ! mkdir -p "$cache_dir" 2>/dev/null; then
     err "Failed to create: $cache_dir"
-    err "Make sure the .agents/.cache directory exists and is writable by the current user"
+    err "Make sure the .project-memory/.cache directory exists and is writable by the current user"
     return 1
   fi
+  ensure_memory_gitignore "$project_dir/.project-memory"
   if ! printf '%s\n' "$url" > "$cache_dir/docs-sync.conf" 2>/dev/null; then
     err "Failed to write: $cache_dir/docs-sync.conf"
-    err "Make sure the .agents/.cache directory exists and is writable by the current user"
+    err "Make sure the .project-memory/.cache directory exists and is writable by the current user"
     return 1
   fi
   echo "$cache_dir/docs-sync.conf"
@@ -226,7 +331,7 @@ sync_single_dir() {
       fi
     fi
 
-    if [ -e "$intro" ] && [ -n "$(find "$intro" -mindepth 1 -maxdepth 1 2>/dev/null)" ]; then
+    if has_real_local_content "$intro"; then
       info "$rel_dir has local content but is not under version control, initializing ..."
       mkdir -p "$intro"
       cd "$intro"
@@ -252,10 +357,11 @@ sync_single_dir() {
         git config user.name "docs-sync"
       fi
 
+      ensure_memory_gitignore "$intro"
       git add -A
       git commit -q -m "chore: bring $rel_dir local content under version control" 2>/dev/null || true
       local local_commit
-      local_commit=$(git rev-parse HEAD 2>/dev/null)
+      local_commit=$(git rev-parse HEAD 2>/dev/null || true)
 
       git checkout -b "$branch" "origin/$branch" -q 2>/dev/null || git checkout "$branch" -q 2>/dev/null
 
@@ -280,11 +386,19 @@ sync_single_dir() {
     if remote_branch_exists "$repo_url" "$branch"; then
       info "$rel_dir first pull: initializing from remote branch $branch ..."
       mkdir -p "$intro"
+      # Remove any bootstrap .gitignore created before first pull so checkout never conflicts
+      # with a remote .gitignore; ensure_memory_gitignore restores .cache/ exclusion right after.
+      rm -f "$intro/.gitignore"
       cd "$intro"
       git init -q
-      git remote add origin "$repo_url"
+      if git remote | grep -q '^origin$'; then
+        git remote set-url origin "$repo_url"
+      else
+        git remote add origin "$repo_url"
+      fi
       git fetch origin "$branch"
       git checkout -b "$branch" "origin/$branch"
+      ensure_memory_gitignore "$intro"
       ok "$rel_dir checked out remote branch $branch"
       cd - >/dev/null
       return 0
@@ -295,7 +409,7 @@ sync_single_dir() {
   fi
 
   if [ ! -d "$intro/.git" ]; then
-    if [ -e "$intro" ] && [ -n "$(find "$intro" -mindepth 1 -maxdepth 1 2>/dev/null)" ]; then
+    if has_real_local_content "$intro"; then
       info "$rel_dir first push: bringing local content under version control ..."
       mkdir -p "$intro"
       cd "$intro"
@@ -335,6 +449,7 @@ sync_single_dir() {
     return 1
   fi
 
+  ensure_memory_gitignore "$intro"
   local has_changes=0
   git diff --quiet || has_changes=1
   git diff --cached --quiet || has_changes=1
@@ -385,6 +500,7 @@ do_pull() {
 
 do_push() {
   local project_dir="$1" project_branch="$2" repo_url="$3"
+  check_main_repo_branch_for_push "$project_dir"
   local rc=0
   for dir in "${SYNC_DIRS[@]}"; do
     sync_single_dir push "$project_dir" "$project_branch" "$repo_url" "$dir" || rc=1
@@ -397,22 +513,25 @@ do_push() {
 do_diagnose() {
   local project_dir="$1" project_branch="$2"
   local branch="docs/$project_branch"
-  local cache_conf="$project_dir/.agents/.cache/docs-sync.conf"
 
   echo "--- sync-project-memory diagnose ---"
   echo "Project directory: $project_dir"
   echo "Branch slug: ${project_branch:-(undetermined)}"
 
-  local url=""
-  if [ -f "$cache_conf" ]; then
-    url=$(head -1 "$cache_conf" | tr -d '[:space:]')
-  fi
+  local url
+  url=$(detect_remote_repo "$project_dir")
   if [ -n "$url" ]; then
     echo "Memory repository URL: $url"
     echo "URL configured: yes"
   else
     echo "Memory repository URL: (not configured)"
     echo "URL configured: no"
+  fi
+
+  local primary_mem
+  primary_mem=$(detect_primary_worktree_memory "$project_dir")
+  if [ -n "$primary_mem" ]; then
+    echo "Worktree hint: primary checkout memory exists at $primary_mem"
   fi
 
   for rel_dir in "${SYNC_DIRS[@]}"; do
@@ -443,7 +562,7 @@ do_diagnose() {
           fi
         fi)
     else
-      if [ -e "$intro" ] && [ -n "$(find "$intro" -mindepth 1 -maxdepth 1 2>/dev/null)" ]; then
+      if has_real_local_content "$intro"; then
         echo "Local repository initialized: no (directory has content but is not versioned)"
       else
         echo "Local repository initialized: no (directory is empty or missing)"
@@ -479,10 +598,15 @@ do_info() {
     local intro="$project_dir/$rel_dir"
     echo "[$rel_dir]"
     if [ ! -d "$intro/.git" ]; then
-      if [ -e "$intro" ] && [ -n "$(find "$intro" -mindepth 1 -maxdepth 1 2>/dev/null)" ]; then
+      if has_real_local_content "$intro"; then
         echo "Local repository: not initialized (directory has content but is not versioned)"
       else
         echo "Local repository: not initialized (directory is empty or missing)"
+        local primary_mem
+        primary_mem=$(detect_primary_worktree_memory "$project_dir")
+        if [ -n "$primary_mem" ]; then
+          echo "Worktree hint: primary checkout memory exists at $primary_mem"
+        fi
       fi
       echo "(Run pull to initialize, or push to bring local content under version control)"
       continue
@@ -576,7 +700,7 @@ main() {
     # URL still needs to be configured.
     if [ -z "$op" ]; then
       local _project_dir
-      _project_dir="$(cd "$(dirname "$0")/../../../../" && pwd)"
+      _project_dir="$(detect_project_dir)"
       local _project_branch _repo_url _main_url
       _main_url=$(detect_main_repo_url "$_project_dir" 2>/dev/null || echo "")
       _project_branch=$(detect_project_branch "$_project_dir" 2>/dev/null || echo "")
@@ -610,7 +734,7 @@ main() {
   echo "=== sync-project-memory ($op) ==="
 
   local project_dir
-  project_dir="$(cd "$(dirname "$0")/../../../../" && pwd)"
+  project_dir="$(detect_project_dir)"
   echo "Project directory: $project_dir"
 
   # config subcommand: write the URL and exit (no project identity needed)

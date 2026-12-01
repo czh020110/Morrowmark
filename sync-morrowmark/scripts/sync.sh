@@ -212,10 +212,9 @@ copy_missing_tree() {
   done < <(cd "$src" && find . -type f -print0)
 }
 
-# Refresh only the first-line title of existing .project-memory files. The title is
-# managed and comes from the template; everything below it is what the project has
-# accumulated and is never touched. A file that has no title yet gets one inserted
-# above its current first line.
+# Refresh the first-line title of .project-memory template files only when the file
+# has no title yet or is still an empty template (no non-blank content below line 1).
+# Populated files keep their existing title and language untouched.
 sync_memory_titles() {
   local src="$1"
   local dest="$2"
@@ -249,7 +248,10 @@ sync_memory_titles() {
     local tmp="$dest_file.tmp"
     case "$dest_title" in
       "# "*)
-        # Replace the title line, keep every following line as it is.
+        # Keep customized or non-English titles on populated files; refresh only empty templates.
+        if tail -n +2 "$dest_file" | grep -q '[^[:space:]]'; then
+          continue
+        fi
         printf '%s\n' "$src_title" > "$tmp"
         tail -n +2 "$dest_file" >> "$tmp"
         ;;
@@ -324,7 +326,6 @@ from pathlib import Path
 source, target, platform = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
 text = source.read_text(encoding="utf-8")
 prefix = {"claude": ".claude", "codebuddy": ".codebuddy", "workbuddy": ".codebuddy", "opencode": ".opencode"}[platform]
-text = text.replace(".agents/.cache", f"{prefix}/.cache")
 text = text.replace(".agents/skills/sync-project-memory/scripts/sync-memory.sh", f"{prefix}/skills/sync-project-memory/scripts/sync-memory.sh")
 target.write_text(text, encoding="utf-8")
 PY

@@ -1,0 +1,4 @@
+# Machine-local project memory caches (never commit to the shared memory repo)
+.cache/
+.DS_Store
+Thumbs.db
