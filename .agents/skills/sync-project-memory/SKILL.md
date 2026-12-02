@@ -10,7 +10,7 @@ Syncs `.project-memory/` to a remote project memory repository as a standalone g
 ## Project Identity
 
 - The unique identity is the URL returned by `git remote get-url origin` in the main code repo.
-- The script converts that URL into a stable `docs/<slug>` branch name; do not use a directory name or `.agents/project-id` anymore.
+- The script converts that URL into a stable `docs/<slug>` branch name.
 - When the main code repo has no `origin` configured, the script errors out instead of falling back to a local name.
 
 ## Usage

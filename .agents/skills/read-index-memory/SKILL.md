@@ -5,46 +5,31 @@ description: Read `.project-memory/` topic indexes, `[MUST-READ]` declarations, 
 
 # Purpose
 
-`.project-memory/` uses a unified **Markdown outline (`#`–`######`)** progressive disclosure model across both `MEMORY.md` indexes and body `.md` files:
-
-1. **L0 Index Outline (automatic when large):** When active L1 indexes exceed `--max-bytes` (default 12 KB), `read_index_memory.py` outputs the **complete `#`–`######` heading outline** (with line ranges and entry/stale counts, never truncating headings) of every populated `MEMORY.md`, plus `[MUST-READ]` declarations and open `TODO/TODO.md` items.
-2. **L1 Topic Indexes (`MEMORY.md`):** File-level routing grouped under `#`–`######` headings (one `MEMORY.md` per topic), with `[MUST-READ]` flags on `Boundary/`, `Preferences/`, and `always_read: true` entries. Body content is **never inlined** into index output, preventing context truncation as rules grow.
-3. **L2 In-File Outline (`--outline <file>`):** Extracts a file's full `#`–`######` heading tree with exact line ranges (`Lstart-Lend`) as an in-file directory (works on both `MEMORY.md` and body `.md` files).
-4. **L2 Targeted Section (`--section <file> <heading-or-range>`):** Loads only the specific heading group or line range needed from either a `MEMORY.md` or a body `.md` file.
+Progressive Markdown-outline (`#`–`######`) reader for `.project-memory/`:
+- **L1 / L0 adaptive indexes:** Outputs full active `MEMORY.md` indexes within `--max-bytes` (default 12 KB), or automatically switches to L0 — printing the complete `#`–`######` heading outline (with line ranges and entry/stale counts, never truncating headings) of every populated `MEMORY.md` — plus open `TODO/TODO.md` items.
+- **`[MUST-READ]` without body inlining:** Flags `Boundary/`, `Preferences/`, and `always_read: true` entries without dumping body text, preventing truncation as rules grow.
+- **In-file outline & section loading:** `--outline` and `--section` work uniformly on both `MEMORY.md` indexes and body `.md` files.
 
 # Session Reuse Rule
 
-- Run `read_index_memory.py` once at the start of a new session.
-- Within the same session, reuse the already-loaded index/outline for follow-up tasks instead of dumping all indexes repeatedly. Re-run only when `.project-memory/` was updated or pulled, when context compaction dropped earlier index output, or when drilling down with filter/outline/section flags.
+Run `read_index_memory.py` once at the start of a new session. Within the same session, reuse the loaded index/outline for follow-up tasks; re-run only after `.project-memory/` changes or syncs, after context compaction, or when drilling down with filter/outline/section flags.
 
 # Execution
 
-Run `scripts/read_index_memory.py` under the current `read-index-memory` Skill directory (cross-platform Python 3 stdlib only, strictly read-only; auto-discovers `.project-memory/` upward from `cwd`, including git worktree fallback to the primary checkout):
+Run `scripts/read_index_memory.py` under the current `read-index-memory` Skill directory (read-only Python 3 stdlib; auto-discovers `.project-memory/` upward from `cwd`, with git worktree fallback). Do not read the script's source during normal tasks.
 
-- **Session start (adaptive L1 indexes or L0 `MEMORY.md` outlines + `[MUST-READ]` notices + open TODO):**
-  - `python3 <skill-dir>/scripts/read_index_memory.py`
-- **Drill down from L0 `MEMORY.md` outline (or narrow a large index):**
-  - Read one heading group from a `MEMORY.md`: `--section .project-memory/Design/MEMORY.md "Core Runtime"`
-  - By topic: `--topics Design,Commands`
-  - By keyword: `--query auth,token`
-  - By code path or current git changes: `--path src/auth` or `--changed`
-- **Inspect a long body's `#`–`######` heading outline first (in-file index):**
-  - `python3 <skill-dir>/scripts/read_index_memory.py --outline .project-memory/Design/jwt-lifecycle.md`
-- **Load only the needed section (or line range):**
-  - `python3 <skill-dir>/scripts/read_index_memory.py --section .project-memory/Design/jwt-lifecycle.md "Refresh Flow"`
-  - `python3 <skill-dir>/scripts/read_index_memory.py --section .project-memory/Design/jwt-lifecycle.md L15-L58`
-- **Search across bodies to find the exact enclosing heading section:**
-  - `python3 <skill-dir>/scripts/read_index_memory.py --search "refresh token"`
-- **View hidden historical items when explicitly needed:**
-  - `--include-archived` (shows `Plan/` entries under `## Implemented Archive`)
-  - `--include-completed-todo` (shows `- [x]` completed lines in `TODO/TODO.md`)
+- **Session start (L1 or L0 + `[MUST-READ]` notices + open TODO):** `python3 <skill-dir>/scripts/read_index_memory.py`
+- **Drill down from L0 or narrow a large index:**
+  - One `MEMORY.md` heading group: `--section .project-memory/Design/MEMORY.md "Core Runtime"`
+  - Filter by topic / keyword / path / git changes: `--topics Design,Commands` | `--query auth,token` | `--path src/auth` | `--changed`
+- **Read long bodies progressively (outline → section):**
+  - Outline (`#`–`######` tree + line ranges): `--outline .project-memory/Design/jwt-lifecycle.md`
+  - Specific heading or line range: `--section .project-memory/Design/jwt-lifecycle.md "Refresh Flow"` or `L15-L58`
+- **Search across bodies (returns matching enclosing headings):** `--search "refresh token"`
+- **Include hidden historical items when needed:** `--include-archived` (`Plan/` Implemented Archive) | `--include-completed-todo` (`- [x]` TODOs)
 
-Do not read the script's source during normal tasks; just run it and use its output.
+# Next Actions
 
-# Output and Next Actions
-
-1. Check the **`[MUST-READ]` Global Constraints** list first (`Boundary/`, `Preferences/`, and any `always_read: true` bodies) and read applicable bodies using the same progressive workflow (`read_file` for short files; `--outline` → `--section` for long files) before modifying code.
-2. Empty topics are grouped into one compact list with their path and purpose; non-empty topics keep explicit `===== .project-memory/<Topic>/MEMORY.md =====` headers (or `===== Outline: ... =====` in L0 mode).
-3. Based on the active indexes or L0 outlines, pick only the sections and bodies relevant to the current task; read no bodies when no topic matches.
-4. For short bodies (≤ ~80 lines), read directly. For longer or multi-section bodies, run `--outline <file>` first to inspect its `#`–`######` directory, then load only the matching section(s) via `--section` (or `read_file` with `StartLine`/`EndLine`).
-5. If an index entry is annotated with `[STALE: ...]` (including `renamed old -> new`, `removed`, or `modified` details), verify against the current code before treating that memory as current fact; during `update-memory` or `collect-update-memory`, update the body's `sources` (following any rename) and `verified_commit` once re-verified.
+1. Inspect applicable **`[MUST-READ]`** bodies (`Boundary/`, `Preferences/`, `always_read: true`) via `read_file` (short) or `--outline` → `--section` (long) before modifying code.
+2. Pick only task-relevant bodies from active indexes or L0 outlines (read none if no topic matches); prefer `--outline` → `--section` for bodies > ~80 lines.
+3. For any `[STALE: ...]` entry (`renamed old -> new`, `removed`, `modified`), verify against current source code before trusting it, and update `sources`/`verified_commit` when writing back.
