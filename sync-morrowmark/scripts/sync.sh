@@ -395,9 +395,6 @@ source_dir = Path(sys.argv[1])
 target_dir = Path(sys.argv[2])
 platform = sys.argv[3]
 
-claude_models = {
-    "docs_research": "haiku",
-}
 claude_disallowed_tools = {
     "docs_research": "Edit, Write, Bash, NotebookEdit",
 }
@@ -443,20 +440,14 @@ for source in sorted(source_dir.glob("*.toml")):
     description = desc_match.group(1)
     body = body_match.group(1)
     source_header = text[:body_match.start()]
-    effort_match = re.search(r'^model_reasoning_effort\s*=\s*"([^"]+)"\s*$', source_header, re.MULTILINE)
-    source_effort = effort_match.group(1) if effort_match else None
     lines = ["---"]
     # OpenCode derives the agent name from the file name, so no `name:` key is emitted.
     if platform != "opencode":
         lines.append(f"name: {target_name}")
     lines.append(f"description: {json.dumps(description, ensure_ascii=False)}")
     if platform == "claude":
-        if source_name in claude_models:
-            lines.append(f"model: {claude_models[source_name]}")
         if source_name in claude_disallowed_tools:
             lines.append(f"disallowedTools: {claude_disallowed_tools[source_name]}")
-    elif platform == "zcode":
-        lines.append("model: glm-5.3-flash")
     elif platform in ("codebuddy", "workbuddy"):
         tools, disallowed = codebuddy_tools.get(source_name, ("", ""))
         if tools:
@@ -476,7 +467,6 @@ for source in sorted(source_dir.glob("*.toml")):
                 "    effect: deny",
             ]
     elif platform == "cursor":
-        lines.append("model: inherit")
         if re.search(r'^sandbox_mode\s*=\s*"read-only"\s*$', source_header, re.MULTILINE):
             lines.append("readonly: true")
     elif platform == "github-copilot":
@@ -489,38 +479,23 @@ for source in sorted(source_dir.glob("*.toml")):
         lines.append("tools:")
         for tool in antigravity_tools[platform].get(source_name, []):
             lines.append(f"  - {tool}")
-        lines += ["subagent: true", "mainAgent: true", "model: inherit", "inheritCustomizations: true"]
+        lines += ["subagent: true", "mainAgent: true", "inheritCustomizations: true"]
         command_policy = "off" if source_name == "docs_research" else "sandbox"
         lines.append(f"commandExecutionPolicy: {json.dumps(command_policy)}")
 
-    effort_fields = {
-        "claude": ("effort", {"low", "medium", "high", "xhigh", "max"}, ("model", "effort")),
-        "zcode": ("thoughtLevel", {"low", "high", "max"}, ("model", "thoughtLevel")),
-        "codebuddy": ("effort", {"minimal", "low", "medium", "high", "xhigh", "max"}, ("model", "effort")),
-        # WorkBuddy has no directly documented per-agent model or effort fields.
-        "workbuddy": (None, set(), ("model", "effort", "thoughtLevel", "reasoningEffort", "reasoning_effort", "model_reasoning_effort", "reasoningLevel", "reasoning_level", "thinking", "thinkingLevel", "thinking_level")),
-        # OpenCode V2 encodes effort via model #variant (request.body is not sent to the model).
-        "opencode": (None, set(), ("model", "request", "reasoningEffort", "variant")),
-        # Cursor carries model-specific effort in model parameters; no separate effort field.
-        "cursor": (None, set(), ("model",)),
-        # Copilot CLI supports reasoningEffort; the shared agent schema inherits its model by default.
-        "github-copilot": ("reasoningEffort", {"low", "medium", "high"}, ("model", "models", "reasoningEffort")),
-        # Antigravity supports model tiers but has no documented per-agent effort field.
-        "antigravity": (None, set(), ("model",)),
-        "antigravity-cli": (None, set(), ("model",)),
+    # Model and reasoning settings are unmanaged; preserve any keys the user configured locally.
+    preserved_keys_by_platform = {
+        "claude": ("model", "effort"),
+        "zcode": ("model", "thoughtLevel"),
+        "codebuddy": ("model", "effort"),
+        "workbuddy": ("model", "effort", "thoughtLevel", "reasoningEffort", "reasoning_effort", "model_reasoning_effort", "reasoningLevel", "reasoning_level", "thinking", "thinkingLevel", "thinking_level"),
+        "opencode": ("model", "request", "reasoningEffort", "variant"),
+        "cursor": ("model",),
+        "github-copilot": ("model", "models", "reasoningEffort"),
+        "antigravity": ("model",),
+        "antigravity-cli": ("model",),
     }
-    reasoning_fields = {
-        "claude": {"effort"},
-        "zcode": {"thoughtLevel"},
-        "codebuddy": {"effort"},
-        "workbuddy": {"effort", "thoughtLevel", "reasoningEffort", "reasoning_effort", "model_reasoning_effort", "reasoningLevel", "reasoning_level", "thinking", "thinkingLevel", "thinking_level"},
-        "opencode": {"reasoningEffort", "variant"},
-        "cursor": set(),
-        "github-copilot": {"reasoningEffort"},
-        "antigravity": set(),
-        "antigravity-cli": set(),
-    }
-    default_effort_field, accepted_efforts, preserved_setting_keys = effort_fields[platform]
+    preserved_setting_keys = preserved_keys_by_platform[platform]
     if platform == "github-copilot":
         target_file = target_dir / f"{target_name}.agent.md"
     elif platform in ("antigravity", "antigravity-cli"):
@@ -529,7 +504,6 @@ for source in sorted(source_dir.glob("*.toml")):
         target_file = target_dir / f"{target_name}.md"
     existing_setting_lines = []
     existing_setting_keys = set()
-    existing_reasoning_keys = set()
     if target_file.is_file():
         old_text = target_file.read_text(encoding="utf-8")
         if old_text.startswith("---\n"):
@@ -539,38 +513,19 @@ for source in sorted(source_dir.glob("*.toml")):
                 old_index = 0
                 while old_index < len(old_frontmatter):
                     old_line = old_frontmatter[old_index]
-                    key, separator, value = old_line.partition(":")
-                    preserve_model_variant = platform == "opencode" and separator and key == "model" and "#" in value
-                    preserve_cursor_effort = platform == "cursor" and separator and key == "model" and "[effort=" in value
-                    if separator and (key in preserved_setting_keys or preserve_model_variant or preserve_cursor_effort):
+                    key, separator, _ = old_line.partition(":")
+                    if separator and key in preserved_setting_keys:
                         existing_setting_keys.add(key)
-                        if key in reasoning_fields[platform] or preserve_model_variant or preserve_cursor_effort:
-                            existing_reasoning_keys.add(key)
                         setting_block = [old_line]
                         old_index += 1
                         while old_index < len(old_frontmatter) and (old_frontmatter[old_index].startswith((" ", "\t")) or not old_frontmatter[old_index].strip()):
                             setting_block.append(old_frontmatter[old_index])
                             old_index += 1
                         existing_setting_lines.extend(setting_block)
-                        if platform == "opencode" and key == "request" and any(re.search(r"reasoningEffort\s*:", line) for line in setting_block):
-                            existing_reasoning_keys.add("request")
                         continue
                     old_index += 1
 
-    if source_effort and default_effort_field and not (existing_reasoning_keys & reasoning_fields[platform]):
-        if source_effort in accepted_efforts:
-            lines.append(f"{default_effort_field}: {json.dumps(source_effort)}")
-            if platform == "claude" and source_name in claude_models:
-                print(f"  ! Claude effort '{source_effort}' may depend on model support for {claude_models[source_name]}")
-        else:
-            print(f"  ! skipped unsupported {platform} reasoning effort '{source_effort}' for {target_name}")
-    elif source_effort and platform == "workbuddy":
-        print(f"  ! skipped reasoning effort for {target_name}: no documented per-agent effort field")
-    elif source_effort and platform in ("cursor", "opencode", "antigravity", "antigravity-cli") and not existing_reasoning_keys:
-        print(f"  ! no separate per-agent effort field for {platform}; retaining the target model setting or platform default")
-
     if existing_setting_lines:
-        # Keep target model/effort values while replacing the rest of the managed frontmatter.
         lines = [
             line for line in lines
             if not (line and not line.startswith((" ", "\t")) and line.partition(":")[1] and line.partition(":")[0] in existing_setting_keys)

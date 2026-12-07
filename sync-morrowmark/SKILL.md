@@ -85,6 +85,6 @@ On Antigravity, `~/.gemini/config/mcp_config.json` uses `"mcpServers"` as root (
 ## Single Source & Boundaries
 
 - Sources live in `.codex/agents/*.toml` (`developer_instructions` is the sole prompt body) and `.agents/skills/<skill>/`. `sync.sh` generates target platform configs, translates known planning/question/subagent names, adds missing `.project-memory/` and `.project-script/` templates, and refreshes `.project-memory/` first-line titles **only on untouched empty or untitled templates** (preserving customized/non-English titles and all accumulated bodies).
-- Never copy model IDs across provider namespaces; preserve existing target-side model and reasoning settings independently on every sync.
+- Subagent templates omit model and reasoning/effort settings so users configure them locally; preserve existing target-side model and reasoning settings on every sync.
 - Never hand-edit generated platform directories or sync back from them into `.codex/` / `.agents/skills/`.
 - Never copy credentials, local caches, `settings.local.json`, `CODEBUDDY.local.md`, or Codex-UI-only `agents/openai.yaml` to other platforms.
