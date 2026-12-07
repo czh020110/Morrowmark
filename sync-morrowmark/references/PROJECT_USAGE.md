@@ -63,7 +63,7 @@ The script fetches project configuration from the configured template remote int
 
 ## 4. Project-Memory Directories
 
-`.project-memory/` uses a unified Markdown `#`–`######` outline and section-loading layout across both topic indexes and bodies. Each topic keeps one `MEMORY.md` grouped with `#`–`######` headings (higher-level than body headings). At session start, `read_index_memory.py` declares `[MUST-READ]` constraints (`Boundary/`, `Preferences/`, and `always_read: true` entries — without inlining body text), shows active topic indexes (or automatically switches to L0, printing the complete `#`–`######` heading outline of every populated `MEMORY.md` with `--section`/`--topics`/`--query`/`--path`/`--changed` drill-down when indexes exceed `--max-bytes`), and hides archived implemented `Plan/` entries and completed `- [x]` TODO lines by default. For long bodies, use `--outline <file>` to inspect `#`–`######` sections with line ranges, then `--section <file> <heading>` to read only the needed section. After writes or structural edits, run `validate_memory.py` to check 1:1 index mapping, links, heading grouping, metadata completeness, budgets, secret leaks, and `[PLAN-ARCHIVE]` / rename-aware staleness notices.
+`.project-memory/` uses a unified Markdown `#`–`######` outline and section-loading layout across both topic indexes and bodies. Each topic keeps one `MEMORY.md` grouped with `#`–`######` headings (higher-level than body headings). At session start, `read_index_memory.py` declares `[MUST-READ]` constraints (`Boundary/`, `Preferences/`, and `always_read: true` entries — without inlining body text), shows active topic indexes (or automatically switches to L0, printing the complete `#`–`######` heading outline of every populated `MEMORY.md` with `--section`/`--topics`/`--query`/`--path`/`--changed` drill-down when indexes exceed `--max-bytes`), and hides archived implemented `Plan/` entries by default. For long bodies, use `--outline <file>` to inspect `#`–`######` sections with line ranges, then `--section <file> <heading>` to read only the needed section. After writes or structural edits, run `validate_memory.py` to check 1:1 index mapping, links, heading grouping, metadata completeness, budgets, secret leaks, and `[PLAN-ARCHIVE]` / rename-aware staleness notices.
 
 All supported clients share this same `.project-memory/` directory and `.project-memory/.cache/` (for sync config and incremental baselines, excluded via `.project-memory/.gitignore`). Existing memory does not need to be migrated when switching clients. Run `sync-morrowmark` for the target client to generate or update its memory-loading instructions; the memory files remain shared, while the client-specific configuration changes.
 
@@ -79,7 +79,8 @@ All supported clients share this same `.project-memory/` directory and `.project
 | `Documents/` | Index of user-maintained project documents; referenced document bodies are read-only. |
 | `Tools/` | Reusable scripts, visualizations, and data-conversion tools. |
 | `Pitfalls/` | Reusable lessons, detection signals, and ways to avoid recurring issues. |
-| `TODO/` | `TODO/TODO.md` is the user's backlog. Agents edit it only when explicitly asked. |
+
+User backlog and task tracking live in Linear via Linear MCP (`Backlog` for user-maintained items, `In Progress` for active tasks, `Done` via `post-verify`; `handoff` posts timeline comments to linked Issues). `.project-memory/` (`Documents/` and `Plan/` included) stays local.
 
 `.project-script/` holds reusable verification scripts. Its index is `.project-script/MEMORY.md`. Run `post-verify` after project modifications.
 
@@ -106,7 +107,7 @@ All supported clients share this same `.project-memory/` directory and `.project
 | `post-verify` | Run final checks after modifications. |
 | `update-memory` | Record eligible, confirmed current facts. |
 
-Users can request a Skill by name. The Agent may also invoke a Skill when its purpose matches the task. `TODO/TODO.md`, user-maintained documents, and unsettled designs each have their own boundaries; memory sync does not mean rewriting all project materials.
+Users can request a Skill by name. The Agent may also invoke a Skill when its purpose matches the task. Linear `Backlog` issues, user-maintained documents, and unsettled designs each have their own boundaries; memory sync does not mean rewriting all project materials.
 
 ## 6. Agents in This Repository
 
@@ -126,7 +127,7 @@ These subagents are delegated work by the main Agent and normally do not need to
 - **Share project memory with a team:** First configure the separate memory repository with `sync-project-memory config <memory-repository-url>` and use the same URL across clones. Then use `info` to check status, `pull` to fetch, or `push` to publish. With no direction, the Skill checks status and recommends an action before asking to make changes. Conflicts stop for manual resolution.
 - **Commit changes:** Commit only when the user explicitly asks, using `git-commit`.
 
-The full-sync agent updates fact content only when the allowed evidence supports a real, relevant change. `Design/`, `Commands/`, `Environment/`, and `Tools/` use current code, scripts, and configuration as evidence. `Target/` and `Boundary/` use only the bodies of non-code materials indexed in `Documents/`. The agent does not update fact content in `Preferences/`, `Plan/`, `Pitfalls/`, or `TODO/`. It may restructure topic layout and indexes while preserving all fact bodies during that phase; `Plan/` designs remain verbatim, `Documents/` source bodies remain read-only, and `TODO/TODO.md` is never touched.
+The full-sync agent updates fact content only when the allowed evidence supports a real, relevant change. `Design/`, `Commands/`, `Environment/`, and `Tools/` use current code, scripts, and configuration as evidence. `Target/` and `Boundary/` use only the bodies of non-code materials indexed in `Documents/`. The agent does not update fact content in `Preferences/`, `Plan/`, or `Pitfalls/`. It may restructure topic layout and indexes while preserving all fact bodies during that phase; `Plan/` designs remain verbatim and `Documents/` source bodies remain read-only.
 
 ## 8. Questions That Need More Detail
 

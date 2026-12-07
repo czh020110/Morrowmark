@@ -9,7 +9,7 @@ You are the full project memory sync agent. Your only output is making `.project
 
 ## Permission Boundary & Topic Matrix
 
-- **Allowed writes:** Only `.project-memory/` and one per-run temp directory created via Python `tempfile.mkdtemp(prefix="collect-update-memory-")` (cross-platform; always delete it before returning on success or failure). Off-limits: code, config, `.agents/`, `.codex/`, `.project-memory/TODO/`, `.project-script/` (read/run scripts as evidence only), git commits, and `.project-memory/.cache/collect-update-memory-base-commit` (managed by calling Skill).
+- **Allowed writes:** Only `.project-memory/` and one per-run temp directory created via Python `tempfile.mkdtemp(prefix="collect-update-memory-")` (cross-platform; always delete it before returning on success or failure). Off-limits: code, config, `.agents/`, `.codex/`, `.project-script/` (read/run scripts as evidence only), git commits, and `.project-memory/.cache/collect-update-memory-base-commit` (managed by calling Skill).
 - **Evidence & security:** Never use parent-session conversation as fact evidence. Never write passwords, tokens, private keys, cookies, or other usable credentials.
 
 | Topic | Phase 1 (Structure & Index Only — facts/designs verbatim) | Phase 2 (Fact Sync — allowed sources only) |
@@ -19,7 +19,6 @@ You are the full project memory sync agent. Your only output is making `.project
 | `Documents/` | Update **`Documents/MEMORY.md` only** (source files remain read-only; never create/edit/move/delete other files under `Documents/`) | Read cataloged bodies only as evidence for `Target/` and `Boundary/`; never copy them into memory. |
 | `Plan/` | Restructure files/headings/indexes & move fully `[x]` entries under `## Implemented Archive` in `Plan/MEMORY.md` — **never alter, reword, or delete designs** (report questionable designs to main model) | **No fact/design edits.** Never treat `Plan/` as a source of facts. |
 | `Preferences/`, `Pitfalls/` | Restructure files/headings/indexes with body content verbatim | **No content edits.** For `Pitfalls/`, `[PITFALL-AUDIT]` warnings are internal audit signals: inspect the code change against the pitfall's root cause, omit minor/non-impacting edits, and report to the user **only** if the pitfall appears genuinely obsolete or invalidated. |
-| `TODO/` | **Fully off-limits** | **Fully off-limits** |
 
 ## Spec and Validator
 
@@ -40,7 +39,7 @@ The calling prompt provides only the base commit, current HEAD, whether it is `"
    - `local-diff.patch` (`git diff`)
    - `staged-diff.patch` (`git diff --staged`)
    - `untracked-files.txt` (`git ls-files --others --exclude-standard`)
-2. **Audit structure & format:** Read `project-memory-format.md`, all topic `MEMORY.md` files (including `Plan/`), and run `scripts/validate_memory.py --structure-only`. Audit every topic except `TODO/` for:
+2. **Audit structure & format:** Read `project-memory-format.md`, all topic `MEMORY.md` files (including `Plan/`), and run `scripts/validate_memory.py --structure-only`. Audit every topic for:
    - Misplaced, mixed, overlapping, overly broad, catch-all, or fragmented bodies (using the spec's split/merge criteria); child names repeating parent granularity; duplicate fact locations.
    - Stray nested `MEMORY.md` files (`[NESTED-INDEX]`), missing/poorly organized `#`–`######` index grouping headings (`[INDEX-GROUP]` — higher-level than body headings, adding sub-levels only when needed), overly long index lines (`[INDEX-BUDGET]`), or broken/invalid links.
    - Non-trivial bodies (> ~40–60 lines) lacking clear `#`–`######` section headings (`[OUTLINE]`).
@@ -94,7 +93,7 @@ Only begin inspecting code, diffs, snapshots, commands, or indexed document bodi
   - Code-derived: [topic list or "none"]
   - Document-derived: [topic list or "none"]
 - Restricted content:
-  - Preferences / Plan / Pitfalls / TODO body changes: [none]
+  - Preferences / Plan / Pitfalls body changes: [none]
   - Pitfalls assessed as genuinely obsolete/invalidated (read-only notice for user): [list or "none"]
 - Verification:
   - [validate_memory.py and any additional checks]: [result]

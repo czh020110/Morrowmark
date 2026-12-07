@@ -52,12 +52,21 @@ When adding, deleting, moving or renaming a reusable script, update `.project-sc
 
 When verification finds problems, fix the code and re-verify until it passes or the remaining problems are confirmed not to block delivery. Do not end the task with verification incomplete or unexplained.
 
-### 6. Report the verification result
+### 6. Update the linked Linear Issue (when applicable)
+
+When the task tracks work in a Linear Issue and Linear MCP writes are available:
+
+- **Passed (no blocking failures):** Append a concise acceptance comment (`save_comment`) with the checks run, results, any verification script/index updates, and remaining risks, then set the Issue state to `Done` (`save_issue`).
+- **Failed or blocked:** Keep the Issue `In Progress` and record only the checks actually run and the blocking failure.
+- If Linear MCP is unavailable or the write fails, note that in the report below.
+
+### 7. Report the verification result
 
 Report to the user:
 
 - Which verifications were run and what the results were.
 - Whether a verification script and its index were created or updated.
+- Linked Linear Issue update result (comment recorded and status set to `Done`, kept `In Progress`, or reason skipped/failed), if applicable.
 - If verification could not be run, explain the reason and the alternative check results.
 
 ## Boundaries

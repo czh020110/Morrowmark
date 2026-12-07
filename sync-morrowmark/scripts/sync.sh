@@ -56,14 +56,15 @@ if [ "$PLATFORM" = "codebuddy" ] || [ "$PLATFORM" = "workbuddy" ]; then
 else
   REPO_URL="${PROJECT_CONFIG_REPO_URL:-${CODEX_CONFIG_REPO_URL:-https://github.com/czh020110/Morrowmark.git}}"
 fi
+REPO_BRANCH="${PROJECT_CONFIG_REPO_BRANCH:-linear}"
 
 PROJECT_DIR="$(pwd)"
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
-echo "[bootstrap] Fetching the current project configuration source..."
-if ! git clone --depth 1 "$REPO_URL" "$TMP_DIR" 2>&1; then
+echo "[bootstrap] Fetching the current project configuration source ($REPO_BRANCH)..."
+if ! git clone --depth 1 --branch "$REPO_BRANCH" "$REPO_URL" "$TMP_DIR" 2>&1; then
   echo "Error: unable to clone the config source, project sync aborted" >&2
   exit 1
 fi
@@ -127,7 +128,7 @@ esac
 
 echo "=== sync-morrowmark ($PLATFORM) ==="
 echo "Project directory: $PROJECT_DIR"
-echo "Remote repository: $REPO_URL"
+echo "Remote repository: $REPO_URL ($REPO_BRANCH)"
 echo ""
 
 echo "[1/7] Using the current project config source: $TMP_DIR"

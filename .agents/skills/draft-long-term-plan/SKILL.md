@@ -29,7 +29,7 @@ Builds and extends `.project-memory/Plan/` — the design the project is meant t
 - **When to archive a completed `Plan/` document (explicit rule):** When **every** design unit in a `Plan/` body reaches `[x]` (implemented and verified) and its resulting facts have been written into `Design/` (or matching fact topics), move its index entry in `Plan/MEMORY.md` under `## Implemented Archive`. Keep the design body intact; keep any document that still has `[ ]` or `[-]` units in the active section.
 - Record only what the user has agreed to. A default you chose is written as the design with its reason, not as an open question; do not treat your recommendation as the user's decision.
 - Do not write current facts: `Design/`, `Target/`, `Boundary/`, `Commands/` and the rest belong to `update-memory`.
-- Do not create empty files, and do not write into `TODO/TODO.md`.
+- Do not create empty files.
 - After writing to `.project-memory/Plan/`, run `scripts/validate_memory.py` under the current platform's `update-memory` Skill directory and fix any reported errors.
 
 ## Boundaries

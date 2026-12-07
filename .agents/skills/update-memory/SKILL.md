@@ -9,7 +9,7 @@ description: Write eligible current-task memory entries according to the shared 
 
 - Executed by the main model directly; do not delegate to a subagent and do not create a git commit.
 - Perform local updates only (assess current-task findings without scanning unrelated topics, repo history, or maintaining a pending list).
-- Do not maintain `.project-memory/Plan/`, `.project-memory/Documents/`, `.project-memory/TODO/`, or `.project-script/`.
+- Do not maintain `.project-memory/Plan/`, `.project-memory/Documents/`, or `.project-script/`.
 - Record only current facts and reusable execution lessons — never credentials, candidate options, one-off errors, transient failures, or change logs.
 
 ## Update Process

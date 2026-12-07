@@ -5,9 +5,9 @@ description: Use when the user asks to sync base project config or config is fou
 
 # sync-morrowmark
 
-Template source: [Morrowmark/sync-morrowmark](https://github.com/czh020110/Morrowmark/tree/main/sync-morrowmark).
+Template source: [Morrowmark/sync-morrowmark](https://github.com/czh020110/Morrowmark/tree/linear/sync-morrowmark) (`linear` branch).
 
-Global entry Skill that updates itself via the Skills CLI and runs `scripts/sync.sh <platform>` to install or update shared project instructions, Skills, Agents, and `.project-memory/` / `.project-script/` templates while preserving existing memory and custom prompts.
+Global entry Skill that updates itself via the Skills CLI and runs `scripts/sync.sh <platform>` to install or update shared project instructions, Skills, Agents, and `.project-memory/` / `.project-script/` templates while preserving existing memory and custom prompts. This branch defaults `sync.sh` to the `linear` branch (override with `PROJECT_CONFIG_REPO_BRANCH`) and expects the client's global Linear MCP connection (`https://mcp.linear.app/mcp`) for task-tracking workflows.
 
 ## Conditional Project Onboarding
 

@@ -26,13 +26,13 @@ Morrowmark 为每个仓库维护长期的项目上下文：把已确认的当前
 
 - **项目事实：** 项目目的与范围（`Target`）、当前实现（`Design`）、必须遵守的边界与项目偏好（`Boundary`、`Preferences`）。
 - **工作知识：** 命令、环境、项目文档、可复用工具和反复出现的问题经验（`Commands`、`Environment`、`Documents`、`Tools`、`Pitfalls`）。
-- **未来设计：** 已确定但尚未实现的设计（`Plan/`）。`TODO/TODO.md` 则由用户维护。
+- **未来设计与任务跟踪：** 已确定但尚未实现的设计保留在本地 `Plan/`；任务执行与用户待办通过 Linear MCP 管理（`Backlog` / `In Progress` / `Done`）。
 
 ## 任务流程
 
-1. 先读各主题索引和 TODO，再按需读取相关记忆正文。
+1. 先读各主题索引，再按需读取相关记忆正文；需要查看待办或跟踪修改任务时查询 Linear Issues。
 2. 项目级偏好或边界明确后即可记录；反复出现且一致的信号也可标为推断后记录。
-3. 执行用户要求的项目工作；每次修改交付前都必须运行 `post-verify`。
+3. 修改类任务复用或新建 Linear Issue（设为 `In Progress`），完成改动后运行 `post-verify`（自动回写验收结果并标记 `Done`）；需要交接会话时使用 `handoff` 追加 `Comment`。
 4. `post-verify` 通过后，统一进行一次最终记忆整理：记录实现事实、处理与现有记忆的冲突，并写入已确认具有复用价值和复发风险的执行经验。不记录未验证说法或临时进度。
 
 ## 在已有代码仓库中开始使用
@@ -45,14 +45,13 @@ Morrowmark 为每个仓库维护长期的项目上下文：把已确认的当前
 
 拉取远端更新后、积累了多次提交或代码改动、新增文档/材料、需要调整记忆主题结构，或希望全面检查记忆时，可以要求 `collect-update-memory` 运行全量同步。它会先审查记忆结构，再根据已保存基准之后的提交和本地工作区同步符合条件的事实。它不会自行拉取远端数据：代码更新需先拉取；独立的团队记忆仓库则先使用 `sync-project-memory pull`。
 
-事实更新严格按证据来源划分：`Design/`、`Commands/`、`Environment/` 和 `Tools/` 只依据当前代码、脚本和配置；`Target/` 和 `Boundary/` 只依据 `Documents/` 索引的非代码材料正文。如果允许使用的来源不支持真实且相关的变化，Agent 会保持事实不变。全量同步 subagent 不更新 `Preferences/`、`Plan/`、`Pitfalls/` 和 `TODO/` 的事实正文。
+事实更新严格按证据来源划分：`Design/`、`Commands/`、`Environment/` 和 `Tools/` 只依据当前代码、脚本和配置；`Target/` 和 `Boundary/` 只依据 `Documents/` 索引的非代码材料正文。如果允许使用的来源不支持真实且相关的变化，Agent 会保持事实不变。全量同步 subagent 不更新 `Preferences/`、`Plan/` 和 `Pitfalls/` 的事实正文。
 
 Agent 仍可整理主题结构和索引，但遵守以下边界：
 
 - `Plan/` 中的设计正文保持原样，只能整理结构和索引。
 - `Documents/` 正文只读；必要时可以更新索引。
 - `Preferences/` 和 `Pitfalls/` 可以调整结构，但不会同步或改写其中的事实内容。
-- 此 Skill 不会修改用户维护的 `TODO/TODO.md`。
 
 ## 快速开始
 
@@ -98,7 +97,7 @@ Agent 仍可整理主题结构和索引，但遵守以下边界：
 - **`[MUST-READ]` 全局约束不截断：** `Boundary/`、`Preferences/` 及标记 `always_read: true` 的规则在索引输出中声明为 `[MUST-READ]`，不直接内联正文，由 Agent 按同一套大纲/按节流程主动读取，避免随规则增长发生截断。
 - **自适应 L1 / L0 索引大纲路由：** 每个主题只保留一个 `MEMORY.md`，用 `#`–`######` 标题对条目分组（层级高于正文标题）。中小仓库直接输出完整活跃索引；当活跃索引超过字节预算（`--max-bytes`）时自动切换为 L0，完整输出每个非空 `MEMORY.md` 的 `#`–`######` 标题大纲及行号，并通过 `--section`、`--topics`、`--query`、`--path`、`--changed` 定向展开。
 - **正文内 `#`–`######` 大纲与按节读取：** 较长正文同样用 `#`–`######` 标题划分小节，可通过 `--outline <file>` 先看带行号的文内目录，再通过 `--section <file> <heading>` 只加载所需小节。
-- **冷热分离与确定性校验：** 全部设计单元均已 `[x]` 的 `Plan/` 文档移入 `Plan/MEMORY.md` 的 `## Implemented Archive`（默认隐藏，`--include-archived` 可查看），`TODO/TODO.md` 默认过滤 `- [x]` 已完成项（`--include-completed-todo` 可查看）；`sources` / `verified_commit` frontmatter 配合 `validate_memory.py` 提供支持重命名追踪的 `[STALE]` 预警、1:1 结构与格式校验及凭据扫描。
+- **冷热分离与确定性校验：** 全部设计单元均已 `[x]` 的 `Plan/` 文档移入 `Plan/MEMORY.md` 的 `## Implemented Archive`（默认隐藏，`--include-archived` 可查看）；`sources` / `verified_commit` frontmatter 配合 `validate_memory.py` 提供支持重命名追踪的 `[STALE]` 预警、1:1 结构与格式校验及凭据扫描。
 
 所有支持的客户端都共用目标仓库中的同一个 `.project-memory/` 目录（以及由 `.project-memory/.gitignore` 忽略的 `.project-memory/.cache/` 共享同步配置与增量基准）。切换客户端时，无需迁移已有记忆；只需运行 `sync-morrowmark` 为目标客户端生成或更新记忆加载提示和配置。记忆文件保持共享，变化的是客户端适配配置。
 
@@ -114,9 +113,8 @@ Agent 仍可整理主题结构和索引，但遵守以下边界：
 | `Documents/` | 用户维护的项目文档索引；所引用的文档正文只读。 |
 | `Tools/` | 可复用的脚本、可视化和数据转换工具。 |
 | `Pitfalls/` | 反复出现的问题、识别方式和规避办法。 |
-| `TODO/` | `TODO/TODO.md` 是用户自己的待办清单；只有用户明确要求时 Agent 才修改。 |
 
-**如何维护记忆：** 先读取所有主题索引和 TODO，再按任务读取相关正文；将已确认、可复用的项目事实写入对应主题。`Plan/` 只记录已确定的设计；`TODO/TODO.md` 由用户维护。
+**如何维护记忆与 Linear（`linear` 分支）：** 先读取所有主题索引，再按任务读取相关正文；所有文档与记忆均保留在本地 `.project-memory/`。Linear 侧按同一批人/同一工作流共用 Team，仅在一组任务有共同交付成果时建 Project（`summary` / `description` 简洁介绍项目本身），单次交付范围记录在 Issue 中，多条 Issue 支撑阶段成果时再用 Milestone，需要对外同步整体进展时再发 Status Update；完整规则见 `AGENTS.md`。
 
 ## 验证脚本（`.project-script/`）
 

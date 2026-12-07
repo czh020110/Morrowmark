@@ -6,7 +6,7 @@ description: Read `.project-memory/` topic indexes, `[MUST-READ]` declarations, 
 # Purpose
 
 Progressive Markdown-outline (`#`–`######`) reader for `.project-memory/`:
-- **L1 / L0 adaptive indexes:** Outputs full active `MEMORY.md` indexes within `--max-bytes` (default 12 KB), or automatically switches to L0 — printing the complete `#`–`######` heading outline (with line ranges and entry/stale counts, never truncating headings) of every populated `MEMORY.md` — plus open `TODO/TODO.md` items.
+- **L1 / L0 adaptive indexes:** Outputs full active `MEMORY.md` indexes within `--max-bytes` (default 12 KB), or automatically switches to L0 — printing the complete `#`–`######` heading outline (with line ranges and entry/stale counts, never truncating headings) of every populated `MEMORY.md`.
 - **`[MUST-READ]` without body inlining:** Flags `Boundary/`, `Preferences/`, and `always_read: true` entries without dumping body text, preventing truncation as rules grow.
 - **In-file outline & section loading:** `--outline` and `--section` work uniformly on both `MEMORY.md` indexes and body `.md` files.
 
@@ -18,7 +18,7 @@ Run `read_index_memory.py` once at the start of a new session. Within the same s
 
 Run `scripts/read_index_memory.py` under the current `read-index-memory` Skill directory (read-only Python 3 stdlib; auto-discovers `.project-memory/` upward from `cwd`, with git worktree fallback). Do not read the script's source during normal tasks.
 
-- **Session start (L1 or L0 + `[MUST-READ]` notices + open TODO):** `python3 <skill-dir>/scripts/read_index_memory.py`
+- **Session start (L1 or L0 + `[MUST-READ]` notices):** `python3 <skill-dir>/scripts/read_index_memory.py`
 - **Drill down from L0 or narrow a large index:**
   - One `MEMORY.md` heading group: `--section .project-memory/Design/MEMORY.md "Core Runtime"`
   - Filter by topic / keyword / path / git changes: `--topics Design,Commands` | `--query auth,token` | `--path src/auth` | `--changed`
@@ -26,7 +26,7 @@ Run `scripts/read_index_memory.py` under the current `read-index-memory` Skill d
   - Outline (`#`–`######` tree + line ranges): `--outline .project-memory/Design/jwt-lifecycle.md`
   - Specific heading or line range: `--section .project-memory/Design/jwt-lifecycle.md "Refresh Flow"` or `L15-L58`
 - **Search across bodies (returns matching enclosing headings):** `--search "refresh token"`
-- **Include hidden historical items when needed:** `--include-archived` (`Plan/` Implemented Archive) | `--include-completed-todo` (`- [x]` TODOs)
+- **Include hidden historical items when needed:** `--include-archived` (`Plan/` Implemented Archive)
 
 # Next Actions
 

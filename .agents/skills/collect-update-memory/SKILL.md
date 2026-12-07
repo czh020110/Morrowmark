@@ -18,4 +18,4 @@ Orchestration entry for a staged or full project memory sync; use `update-memory
 ## Boundaries
 
 - Delegate only to `collect_update_memory`; this Skill does not scan or edit memory bodies itself.
-- The agent may restructure memory and sync allowed facts per its spec, but never alters `Plan/` designs, edits `Pitfalls/`/`Preferences/` facts, touches `TODO/`, `.project-script/`, code, or config, or creates commits. When nothing needs persisting, it may return `"no changes needed"`.
+- The agent may restructure memory and sync allowed facts per its spec, but never alters `Plan/` designs, edits `Pitfalls/`/`Preferences/` facts, touches `.project-script/`, code, or config, or creates commits. When nothing needs persisting, it may return `"no changes needed"`.

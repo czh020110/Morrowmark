@@ -78,8 +78,7 @@ always_read: false
 - `.project-memory/Plan/` holds only user-agreed expected designs (same single `MEMORY.md` + body layout, `#`–`######` headings, and topic-similarity rules). It is not a source of facts.
 - Every design unit carries a heading status marker: `[ ]` not implemented, `[-]` in progress, `[x]` implemented and verified. Never delete an implemented entry; write the resulting verified fact into the matching fact topic (`Design/` for code design) via `update-memory`. Remove rejected/cancelled designs without writing facts.
 - **When to archive a completed `Plan/` document (MUST):** Once **every** design unit in a `Plan/` body is `[x]` **and** its resulting facts are recorded in matching fact topics, move its `Plan/MEMORY.md` entry under `## Implemented Archive` while keeping the body file intact (hidden from routine reads unless `--include-archived`). Keep any document with `[ ]` or `[-]` units in the active section.
-- `TODO/TODO.md` is user-maintained (main model edits only on explicit user request; `read_index_memory.py` hides `- [x]` lines unless `--include-completed-todo`).
-- `update-memory` never edits `Plan/`, `Documents/`, `TODO/`, or `.project-script/`. `collect-update-memory` may repair `Plan/`'s structure/headings/archive index only, never its design content.
+- `update-memory` never edits `Plan/`, `Documents/`, or `.project-script/`. `collect-update-memory` may repair `Plan/`'s structure/headings/archive index only, never its design content.
 
 ## Write, Split/Merge, and Initialization Decisions
 

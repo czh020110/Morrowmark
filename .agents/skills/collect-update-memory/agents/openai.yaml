@@ -1,4 +1,4 @@
 interface:
   display_name: "Collect Update Memory"
   short_description: "Collect and update all project memory"
-  default_prompt: "Use $collect-update-memory to sync current project facts only; leave the Plan content, TODO and Pitfalls unchanged."
+  default_prompt: "Use $collect-update-memory to sync current project facts only; leave the Plan content and Pitfalls unchanged."

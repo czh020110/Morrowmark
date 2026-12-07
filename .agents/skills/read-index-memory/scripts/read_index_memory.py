@@ -15,8 +15,8 @@ Unified Markdown-outline architecture:
 - Supports --outline <file> and --section <file> <heading-or-range> uniformly on both
   MEMORY.md index files and body .md files, plus --topics, --query, --path, --changed,
   and --search.
-- Cold/hot separation: hides Plan "Implemented Archive" and completed TODO items by
-  default (--include-archived / --include-completed-todo to show).
+- Cold/hot separation: hides Plan "Implemented Archive" by default (--include-archived
+  to show).
 - Glob-safe, git-rename-aware staleness detection via optional frontmatter
   (sources + verified_commit).
 
@@ -53,7 +53,6 @@ ARCHIVE_HEADING_RE = re.compile(
     re.IGNORECASE,
 )
 INDEX_LINK_RE = re.compile(r"^\s*[-*]\s+\[([^\]]+)\]\(([^)]+)\)(.*)$")
-COMPLETED_TODO_RE = re.compile(r"^\s*[-*]\s+\[[xX]\]\s+")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
 FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
 GLOB_META_RE = re.compile(r"[*?\[\]]")
@@ -676,27 +675,6 @@ def render_index_outline_lines(
     return out
 
 
-def render_todo(memory_root: Path, include_completed: bool) -> list[str]:
-    todo_path = memory_root / "TODO" / "TODO.md"
-    if not todo_path.is_file():
-        return []
-    lines = todo_path.read_text(encoding="utf-8", errors="replace").splitlines()
-    kept: list[str] = []
-    omitted = 0
-    for line in lines:
-        if not include_completed and COMPLETED_TODO_RE.match(line):
-            omitted += 1
-            continue
-        kept.append(line)
-    while kept and not kept[-1].strip():
-        kept.pop()
-    out = ["===== .project-memory/TODO/TODO.md =====", *kept]
-    if omitted:
-        out.append(f"... ({omitted} completed item(s) omitted; rerun with --include-completed-todo to view)")
-    out.append("")
-    return out
-
-
 def resolve_memory_file(arg: str, project_root: Path, memory_root: Path) -> Path | None:
     raw = Path(arg)
     candidates = [raw] if raw.is_absolute() else [project_root / raw, memory_root / raw]
@@ -1009,7 +987,6 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--mode", choices=("auto", "full", "overview"), default="auto", help="Index rendering mode (default: auto).")
     p.add_argument("--max-bytes", type=int, default=12000, help="Byte budget before auto mode switches to L0 MEMORY.md outline overview (default: 12000).")
     p.add_argument("--include-archived", action="store_true", help="Include archived Plan entries under Implemented Archive.")
-    p.add_argument("--include-completed-todo", action="store_true", help="Include completed - [x] items from TODO/TODO.md.")
     p.add_argument("--no-stale-check", action="store_true", help="Skip git staleness checks on frontmatter sources.")
     return p
 
@@ -1108,7 +1085,6 @@ def main() -> int:
         if not filtering_active
         else []
     )
-    todo_lines = render_todo(memory_root, args.include_completed_todo) if not filtering_active else []
 
     l1_lines: list[str] = []
     for topic, rel, idx_path, _title, _secs, entries, visible, archived_count, _total in populated_meta:
@@ -1127,7 +1103,7 @@ def main() -> int:
             empty_lines.append(f"- {rel} — {clean_title}")
         empty_lines.append("")
 
-    full_output = "\n".join([*must_read_lines, *l1_lines, *empty_lines, *todo_lines]).rstrip()
+    full_output = "\n".join([*must_read_lines, *l1_lines, *empty_lines]).rstrip()
     full_bytes = len(full_output.encode("utf-8"))
 
     use_overview = args.mode == "overview" or (
@@ -1140,7 +1116,7 @@ def main() -> int:
                 print("read-index-memory: no index entries matched the given filter.")
             else:
                 print(
-                    "read-index-memory: no MEMORY.md index or TODO file found under .project-memory/.",
+                    "read-index-memory: no MEMORY.md index found under .project-memory/.",
                     file=sys.stderr,
                 )
             return 0
@@ -1165,7 +1141,6 @@ def main() -> int:
             )
         )
     l0_lines.extend(empty_lines)
-    l0_lines.extend(todo_lines)
     l0_lines.append("Drill-down commands:")
     l0_lines.append("  --section <MEMORY.md> <heading> Read one heading group from a topic MEMORY.md")
     l0_lines.append("  --topics Design,Commands        Read full L1 indexes for selected topics")
