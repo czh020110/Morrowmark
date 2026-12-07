@@ -1,7 +1,5 @@
 name = "collect_update_memory"
 description = "Full project memory sync on user request; first audits and restructures .project-memory topics without changing body content, then syncs implemented facts; Plan designs remain protected and Pitfalls facts are never edited (read-only staleness audit only)."
-model = "gpt-6-luna"
-model_reasoning_effort = "high"
 sandbox_mode = "workspace-write"
 
 developer_instructions = """
