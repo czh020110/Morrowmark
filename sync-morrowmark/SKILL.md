@@ -5,9 +5,9 @@ description: Use when the user asks to sync base project config or config is fou
 
 # sync-morrowmark
 
-Template source: [Morrowmark/sync-morrowmark](https://github.com/czh020110/Morrowmark/tree/main/sync-morrowmark).
+Template source: [Morrowmark/sync-morrowmark](https://github.com/czh020110/Morrowmark/tree/main/sync-morrowmark) (syncs from `main` for local memory or `linear` for Linear sync).
 
-Global entry Skill that updates itself via the Skills CLI and runs `scripts/sync.sh <platform>` to install or update shared project instructions, Skills, Agents, and `.project-memory/` / `.project-script/` templates while preserving existing memory and custom prompts.
+Global entry Skill that updates itself via the Skills CLI and runs `scripts/sync.sh <platform> [main|linear]` to install or update shared project instructions, Skills, Agents, and `.project-memory/` / `.project-script/` templates while preserving existing memory and custom prompts.
 
 ## Conditional Project Onboarding
 
@@ -49,14 +49,18 @@ A direct sync request authorizes running the sync; if missing config was only di
 2. **Verify or link global client path:** Run `npx skills list --global --agent <agent-id> --json` (map `claude` → `claude-code`). If the client is unsupported (`Invalid agents`, e.g. `workbuddy`/`workbuddy-cn`), unlinked, or **Antigravity App (2.0)** where `~/.gemini/config/skills/sync-morrowmark/` is absent and `~/.gemini/config/skills.json` does not include the CLI-managed parent directory:
    - Run `npx skills list --global --json` to get the CLI-managed `path` for `sync-morrowmark`.
    - Symlink the client's global Skill directory to that source when missing or already a symlink. **Never replace a real directory** — report the conflict and stop.
-3. **Run project sync:** Re-read `SKILL.md` from the updated CLI-managed source. With the target repository as `cwd`, run `scripts/sync.sh <platform>` from that source. (Global update and project sync are separate: `sync.sh` clones the template repo to a temp dir and never modifies the global Skill; on GitHub network failure, retry via a mirror/accelerator.)
+3. **Select edition & run project sync:** Re-read `SKILL.md` from the updated CLI-managed source. Resolve the sync branch before running `sync.sh` with the target repository as `cwd`:
+   - If the user specified an edition, pass `main` (local memory) or `linear` (Linear sync) as the second argument: `scripts/sync.sh <platform> <main|linear>`.
+   - Otherwise, check `.project-memory/.cache/sync-morrowmark-branch`: if it contains `main` or `linear`, run `scripts/sync.sh <platform>` to reuse it.
+   - If the cache file is missing or invalid, ask the user whether to use the **local memory edition (`main`)** or the **Linear sync edition (`linear`, requires global Linear MCP `https://mcp.linear.app/mcp`)**, wait for their choice, and run `scripts/sync.sh <platform> <main|linear>` (`sync.sh` writes the chosen branch to `.project-memory/.cache/sync-morrowmark-branch` after a successful sync).
+   (Global update and project sync are separate: `sync.sh` clones the template repo to a temp dir and never modifies the global Skill; on GitHub network failure, retry via a mirror/accelerator.)
 4. **Prompt file handling (`AGENTS.md` on all platforms + `CLAUDE.md` on `claude`):**
    - Missing → written whole from template.
    - Contains `<!-- sync-morrowmark:custom-prompts -->` → replaces strictly above the marker; preserves marker and everything below.
    - No marker → moves the whole existing file below the marker automatically (`adopted`), preserving all content.
 5. **Report:** Summarize sync scope, changed files, and any adoption/failure. Move project facts into `.project-memory/` only in a separate task when explicitly requested. After a **first** project initialization, remind the user to run `collect-update-memory` for an initial memory sync (do not invoke it automatically).
 
-**Fast-path exception (routine sync only):** Do not invoke `read-index-memory`, inspect `.project-memory/`, pre-read `sync.sh`, re-read custom prompt regions, or run `post-verify`/`update-memory` after a clean run — the script's exit status and output are the completion check. If the script fails or hits an unsafe overwrite conflict, inspect only the affected path and ask the user if no safe automatic handling exists. (This exception does not apply when editing or debugging this Skill or `sync.sh`.)
+**Fast-path exception (routine sync only):** Do not invoke `read-index-memory`, inspect `.project-memory/` (other than `.project-memory/.cache/sync-morrowmark-branch`), pre-read `sync.sh`, re-read custom prompt regions, or run `post-verify`/`update-memory` after a clean run — the script's exit status and output are the completion check. If the script fails or hits an unsafe overwrite conflict, inspect only the affected path and ask the user if no safe automatic handling exists. (This exception does not apply when editing or debugging this Skill or `sync.sh`.)
 
 ## Context7 MCP
 

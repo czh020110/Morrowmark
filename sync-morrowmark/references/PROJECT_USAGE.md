@@ -28,10 +28,10 @@ Installing the Skill for the first time is separate from initializing a project.
 
 Invoke the globally installed Skill while the target repository is open. It updates its registered global source first, then runs the bundled script with the target repository as its working directory. If Skills CLI does not recognize the current client, the Skill links that client's global Skill path to the CLI-managed source.
 
-For a manual project sync, first update the global Skill, keep the target repository as the working directory, then run the script from the global Skill path. For Codex:
+For a manual project sync, first update the global Skill, keep the target repository as the working directory, then run the script from the global Skill path. On the first sync (or when switching editions), pass `main` (local memory) or `linear` (Linear sync); `sync.sh` saves the choice in `.project-memory/.cache/sync-morrowmark-branch`, so later syncs can omit the branch argument. For Codex:
 
 ```bash
-bash "$HOME/.agents/skills/sync-morrowmark/scripts/sync.sh" codex
+bash "$HOME/.agents/skills/sync-morrowmark/scripts/sync.sh" codex main
 ```
 
 Replace `codex` with the target client:
