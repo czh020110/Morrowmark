@@ -3,6 +3,12 @@ set -euo pipefail
 
 export LC_ALL=C
 
+USAGE_LINE="Usage: ${0##*/} codex|zcode|claude|codebuddy|workbuddy|workbuddy-cn|opencode|cursor|github-copilot|antigravity|antigravity-cli [main|linear]"
+if [ "$#" -gt 2 ]; then
+  echo "$USAGE_LINE" >&2
+  exit 2
+fi
+
 PLATFORM_ARG="${1:-}"
 WORKBUDDY_VARIANT="international"
 case "$PLATFORM_ARG" in
@@ -42,7 +48,7 @@ case "$PLATFORM_ARG" in
     PLATFORM="antigravity-cli"
     ;;
   *)
-    echo "Usage: ${0##*/} codex|zcode|claude|codebuddy|workbuddy|workbuddy-cn|opencode|cursor|github-copilot|antigravity|antigravity-cli" >&2
+    echo "$USAGE_LINE" >&2
     exit 2
     ;;
 esac
@@ -56,9 +62,44 @@ if [ "$PLATFORM" = "codebuddy" ] || [ "$PLATFORM" = "workbuddy" ]; then
 else
   REPO_URL="${PROJECT_CONFIG_REPO_URL:-${CODEX_CONFIG_REPO_URL:-https://github.com/czh020110/Morrowmark.git}}"
 fi
-REPO_BRANCH="${PROJECT_CONFIG_REPO_BRANCH:-linear}"
 
 PROJECT_DIR="$(pwd)"
+BRANCH_CACHE_REL=".project-memory/.cache/sync-morrowmark-branch"
+BRANCH_CACHE_FILE="$PROJECT_DIR/$BRANCH_CACHE_REL"
+BRANCH_ARG="${2:-}"
+CACHED_BRANCH=""
+if [ -f "$BRANCH_CACHE_FILE" ]; then
+  IFS= read -r CACHED_BRANCH < "$BRANCH_CACHE_FILE" || true
+  CACHED_BRANCH="${CACHED_BRANCH//$'\r'/}"
+  CACHED_BRANCH="${CACHED_BRANCH#"${CACHED_BRANCH%%[![:space:]]*}"}"
+  CACHED_BRANCH="${CACHED_BRANCH%"${CACHED_BRANCH##*[![:space:]]}"}"
+fi
+
+if [ -n "$BRANCH_ARG" ]; then
+  case "$BRANCH_ARG" in
+    main|linear)
+      REPO_BRANCH="$BRANCH_ARG"
+      BRANCH_SOURCE="argument"
+      ;;
+    *)
+      echo "Error: invalid sync branch '$BRANCH_ARG'. Expected 'main' (local memory) or 'linear' (Linear sync)." >&2
+      echo "$USAGE_LINE" >&2
+      exit 2
+      ;;
+  esac
+else
+  case "$CACHED_BRANCH" in
+    main|linear)
+      REPO_BRANCH="$CACHED_BRANCH"
+      BRANCH_SOURCE="cached: $BRANCH_CACHE_REL"
+      ;;
+    *)
+      echo "Error: sync edition is not configured ($BRANCH_CACHE_REL is missing or invalid). Pass 'main' (local memory) or 'linear' (Linear sync)." >&2
+      echo "$USAGE_LINE" >&2
+      exit 2
+      ;;
+  esac
+fi
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
@@ -128,7 +169,7 @@ esac
 
 echo "=== sync-morrowmark ($PLATFORM) ==="
 echo "Project directory: $PROJECT_DIR"
-echo "Remote repository: $REPO_URL ($REPO_BRANCH)"
+echo "Remote repository: $REPO_URL ($REPO_BRANCH, $BRANCH_SOURCE)"
 echo ""
 
 echo "[1/7] Using the current project config source: $TMP_DIR"
@@ -795,6 +836,11 @@ else
     printf '\n%s\n' "$HEADER" >> "$GITIGNORE"
     printf '%s' "$missing" >> "$GITIGNORE"
   fi
+fi
+if [ "$CACHED_BRANCH" != "$REPO_BRANCH" ] || [ ! -f "$BRANCH_CACHE_FILE" ]; then
+  mkdir -p "$(dirname "$BRANCH_CACHE_FILE")"
+  printf '%s\n' "$REPO_BRANCH" > "$BRANCH_CACHE_FILE"
+  echo "  ✓ saved branch: $BRANCH_CACHE_REL ($REPO_BRANCH)"
 fi
 echo ""
 
